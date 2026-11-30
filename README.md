@@ -1,0 +1,42 @@
+# Terminal games
+
+Games from the terminals of PDP-11 computers and their Soviet clones, playable again in a modern terminal: each is
+one bash script, as close to the original as could be made.
+
+| Game | The original |
+|---|---|
+| [Pacman](pacman/) | PACMAN by Glen Hoffing, RCA Government Communications Systems, 1982: RATFOR, RSX-11M, a VT100 |
+| [Breakout](breakout/) | BRKOUT, by the same author, the same year and system |
+| [Centipede](centipede/) | CNTPED, the same |
+| [Missile Command](missile/) | MISSIL, the same |
+| [Xonix](xonix/) | XONIX by I.Yu. Nikolaev, NICEVT, 1986: RT-11 on a DVK or SM-4, a 15IE-00-013 terminal |
+| [STALK (БРОДЯГА)](stalk/) | STALK, ULPI "Голография", Ulyanovsk, 1989: RT-11, the same machines; in Russian |
+| [Snake](snake/) | not a port: a game in C and curses, 2013 |
+
+## Running
+
+    bash pacman/pacman.sh
+
+The games need bash 4 or newer and a UTF-8 terminal of at least 80×24. Each one's README gives its options, keys and
+rules, and `-h` lists them.
+
+## Where they come from
+
+The first four were given away by DECUS, the DEC users' society, on its RSX83a tape; their RATFOR sources and
+documentation are in [`ftp.nvg.ntnu.no/`](ftp.nvg.ntnu.no/pub/mirrors/metalab.unc.edu/computer-science/history/pdp-11/rsx/decus/rsx83a/312354/),
+a mirror of that tape. The ports follow them closely and keep their variable names, so the two can be read side by
+side.
+
+XONIX and STALK have no surviving source. They were rebuilt from the programs themselves, found on an RT-11 disk
+image of the [soviet-tetris](https://github.com/corkscrewey/soviet-tetris) project. [`stalk/tools/`](stalk/tools/)
+holds what that took - a PDP-11 emulator that plays the originals, a disassembler, a model of STALK and the checks of
+`stalk.sh` against it - and a script that downloads the two programs, which are not kept here.
+
+## License
+
+The games, the tools and the documents of this repository are under the [MIT License](LICENSE), except:
+
+- `ftp.nvg.ntnu.no/`: the original DECUS sources, kept as they were distributed;
+- `snake/sna.c`: the GNU General Public License, version 2, as its header says.
+
+The original games remain their authors'.
