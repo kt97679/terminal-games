@@ -21,7 +21,7 @@
 set -u
 
 usage() {
-    echo "usage: $0 [-a] [-w] [-h]"
+    echo "usage: $0 [-a] [-o] [-w] [-h]"
     echo "  -a  use plain ascii instead of VT100 line drawing characters"
     echo "  -o  use original VT100 characters, even those missing in many fonts"
     echo "  -w  use VT100 double width lines (xterm) instead of doubled characters"
