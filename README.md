@@ -10,7 +10,7 @@ one bash script, as close to the original as could be made.
 | [Centipede](centipede/) | CNTPED, the same |
 | [Missile Command](missile/) | MISSIL, the same |
 | [Xonix](xonix/) | XONIX by I.Yu. Nikolaev, NICEVT, 1986: RT-11 on a DVK or SM-4, a 15IE-00-013 terminal |
-| [STALK (БРОДЯГА)](stalk/) | STALK, ULPI "Голография", Ulyanovsk, 1989: RT-11, the same machines; in Russian |
+| [STALK (БРОДЯГА)](stalk/) | STALK, ULPI "Голография", Ulyanovsk, 1989: RT-11, the same machines; in Russian, and in English with `-e` |
 | [Snake](snake/) | not a port: a game in C and curses, 2013 |
 
 ## Running

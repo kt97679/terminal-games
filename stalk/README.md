@@ -1,11 +1,11 @@
 # STALK (БРОДЯГА)
 
-STALK - БРОДЯГА, "the wanderer", on its title screen - for the terminal, in bash. The original is a dungeon game for
+STALK - БРОДЯГА, "the tramp", on its title screen - for the terminal, in bash. The original is a dungeon game for
 Soviet PDP-11 clones (the DVK and the SM-4 under RT-11, with a 15IE-00-013 terminal), made in Ulyanovsk at ULPI
 "Голография" in 1989, after the Strugatskys' *Roadside Picnic*. Its source is lost. This version was rebuilt from the
 program itself, `STALK.SAV`, whose rules were read from its disassembly and written down in
 [STALK-RULES.md](STALK-RULES.md): the same number gives the same dungeon, and the same keys the same game. The game
-speaks Russian.
+speaks Russian; `-e` plays it in English, explained in [ENGLISH.md](ENGLISH.md).
 
 ```
         ПОДЗЕМЕЛЬЕ             1
@@ -31,8 +31,9 @@ makes the dungeon, which is built at the original's pace, with its messages.
 | Option | |
 |---|---|
 | `-d original` | the original's rules, the default |
-| `-d fair` | start with a magic pick and 50 energy, energy up to 99, and `ОТДОХНУТЬ-БЫ` always a turn before tiredness costs energy |
+| `-d fair` | start with a magic pick and 50 energy, energy up to 99, and `ОТДОХНУТЬ-БЫ` (`COULD DO WITH A REST`) always a turn before tiredness costs energy |
 | `-d easy` | as fair, and the lantern lights 5×5 and shows the witch's jelly |
+| `-e` | in English (not in the original): the messages, the help and the panel, and the junk as ASCII characters |
 | `-o` | the original's screen, with its slips with your `@` |
 | `-h` | the options and the keys |
 
@@ -62,11 +63,12 @@ Every key is a turn.
 | `X` | quit, then `Y` or `D` (`Д`) to confirm |
 
 Latin letters work in either case. With a Russian keyboard layout the commands are taken by their place (`Р` is `H`);
-where a thing is named (`D`, `A`), a Cyrillic letter is that letter.
+where a thing is named (`D`, `A`), a Cyrillic letter is that letter. With `-e` the junk is typed as it is shown, a small
+letter or `` ` { | } ~ ``.
 
 ## Playing
 
-The golden ball lies on the deepest of the nine levels, numbered 0 to 8 on the screen. Reach it, take it, and bring it
+The golden sphere (`ЗОЛОТОЙ ШАР`, the wish-granting sphere of the novel) lies on the deepest of the nine levels, numbered 0 to 8 on the screen. Reach it, take it, and bring it
 back to where you started, the top left corner of level 0. The dungeon is dark: you see what is next to you, and read
 about it below the map, or what your lantern lights while its batteries last. Don't always trust your eyes.
 
@@ -86,17 +88,17 @@ about it below the map, or what your lantern lights while its batteries last. Do
 | other capital letters | beasts |
 | `"` `'` | mosquito patches |
 | a blank among the cells you see | a black hole |
-| Cyrillic letters | junk |
+| Cyrillic letters (with `-e`: `` ` ``, `a`-`z`, `{ \| } ~`) | junk |
 
-| On the right | |
-|---|---|
-| `ПОДЗЕМЕЛЬЕ` | the dungeon's number |
-| `РЕЙТИНГ` | rating: kills, levels gone down, gold banked |
-| `ЭНЕРГИЯ` | energy: below 0, you die; food brings it back |
-| `ОРУЖИЕ` / `ЗАЩИТА` | weapon / armour |
-| `В БАНКЕ` | money in the bank, for the vending machines |
-| `ВРЕДНОСТЬ` | strain, added to your tiredness every turn; rest (`0`) before it costs energy |
-| `РЮКЗАК` | the backpack, six slots |
+| On the right | `-e` | |
+|---|---|---|
+| `ПОДЗЕМЕЛЬЕ` | `DUNGEON` | the dungeon's number |
+| `РЕЙТИНГ` | `RATING` | rating: kills, levels gone down, gold banked |
+| `ЭНЕРГИЯ` | `ENERGY` | energy: below 0, you die; food brings it back |
+| `ОРУЖИЕ` / `ЗАЩИТА` | `WEAPON` / `DEFENCE` | weapon / armour |
+| `В БАНКЕ` | `IN BANK` | money in the bank, for the vending machines |
+| `ВРЕДНОСТЬ` | `HAZARD` | added to your tiredness every turn; rest (`0`) before it costs energy |
+| `РЮКЗАК` | `BACKPACK` | the backpack, six slots |
 
 The score at the end is rating + (energy + weapon + armour + bank / 5) / 3. Come home with the
 ball and you may go on into a new dungeon, with twice as many things in it.

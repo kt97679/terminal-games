@@ -20,9 +20,10 @@ takes `STALK.SAV` and `XONIX.SAV` from `games.dsk`, and makes `STALK.MEM`, the l
 | `lockstep.py` | plays the original and the model side by side and compares them after every turn: memory and terminal output, byte for byte |
 | `batch.sh first last` | many lockstep games, two at a time, results in `runs/` |
 | `targeted.py` | three set-up cases the random games rarely reach |
-| `shcheck.py` | plays `stalk.sh` and the model side by side, compares the state after every turn, and the screen with `--original-screen` (`stalk.sh -o`); `--difficulty` for `-d` |
+| `shcheck.py` | plays `stalk.sh` and the model side by side, compares the state after every turn, and the screen with `--original-screen` (`stalk.sh -o`); `--difficulty` for `-d`; `--english` for `-e` (the map, the panel and the rows the messages take) |
+| `encheck.py` | `stalk.sh -e` read from the script: every Russian text has its English, which fits where the Russian stood, and ENGLISH.md quotes them right; `--list` prints them side by side |
 | `batch-sh.sh first last [options]` | many `shcheck.py` games, results in `runs-sh/`; the options go to every game |
-| `playtest.py` | `stalk.sh` as a player meets it: quitting, Ctrl-C, Ctrl-Z, a small terminal, keys, death, the next dungeon |
+| `playtest.py` | `stalk.sh` as a player meets it: quitting, Ctrl-C, Ctrl-Z, a small terminal, keys, death, the next dungeon, the boss key; the title, the help, junk, death and quitting in English |
 | `human.py` | the pseudo-terminal harness used by those two |
 | `bot.py` | a player with a sensible strategy that sees only what you see (`--cheat`: knows the map); plays many games, reports wins, depth, causes of death, where energy goes |
 | `artifacts.py` | plays with `bot.py` and checks every screen for artifacts (`--fixed`: through `stalk.sh`, looking at its own screen; `--difficulty`) |
@@ -43,6 +44,8 @@ For example:
     python3 shcheck.py --turns 1000 --seed 5 --rich --difficulty easy
     python3 humansim.py --persona informed --difficulty fair
     python3 playtest.py
+    python3 encheck.py
+    python3 shcheck.py --turns 1000 --seed 5 --rich --original-screen --english
     python3 disasm/v.py 035274 035400
 
 `lockstep.py` and `shcheck.py` options: `--seed` (the test player's choices and the game's

@@ -3,7 +3,8 @@
 # Copyright (c) 2026 Kirill Timofeev
 """stalk.sh as a player meets it: start, quit, Ctrl-C, Ctrl-Z and fg at three
 places, a small terminal, Enter, a Russian layout, cursor keys, death, the
-way home into the next dungeon, the boss key."""
+way home into the next dungeon, the boss key; and in English (-e): the title,
+the help, junk shown and dropped as ASCII, death with its ordinal, quitting."""
 import os, re, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -41,18 +42,19 @@ def check(name, ok, info=''):
     print('%s %-44s %s' % ('ok  ' if ok else 'FAIL', name, info))
 
 
-def start(env=None, number='42', shell=False):
+def start(env=None, number='42', shell=False, opts=()):
     if shell:
         t = Terminal(['bash', '--norc', '-i'], tag='stalkplay', env=env)
         run(t, 0.5)
         t.send('stty -a > /tmp/stalk-stty-before; %s; stty -a > /tmp/stalk-stty-after\r' % STALK)
     else:
-        t = Terminal(['bash', STALK], tag='stalkplay', env=env)
-    wait_text(t, 'ЗАГАДАЙТЕ')
+        t = Terminal(['bash', STALK] + list(opts), tag='stalkplay', env=env)
+    english = '-e' in opts
+    wait_text(t, 'THINK OF A NUMBER' if english else 'ЗАГАДАЙТЕ')
     t.send('x')
     run(t, 0.1)
     t.send(number + '\r')
-    wait_text(t, 'РЮКЗАК')
+    wait_text(t, 'BACKPACK' if english else 'РЮКЗАК')
     run(t, 0.3)
     return t
 
@@ -200,6 +202,53 @@ t.send('p')
 back = wait_text(t, 'РЮКЗАК', 3)
 check('N hides the screen until P', hidden and still and back)
 finish(t)
+t.cleanup()
+
+# 9. in English
+CYR = re.compile('[\u0400-\u04ff]')
+t = Terminal(['bash', STALK, '-e'], tag='stalkplay')
+title = wait_text(t, 'THINK OF A NUMBER') and 'S T A L K' in screen(t) and not CYR.search(screen(t))
+t.send('x')
+run(t, 0.1)
+t.send('42\r')
+panel = wait_text(t, 'BACKPACK:') and all(w in screen(t) for w in ('RATING', 'ENERGY', 'DEFENCE', 'IN BANK', 'HAZARD'))
+run(t, 0.3)
+check('-e: the title and the panel in English', title and panel and not CYR.search(screen(t)), repr(screen(t)[:40]))
+t.send('H')
+page1 = wait_text(t, 'ALL RIGHT, I WILL GIVE YOU A HINT') and not CYR.search(screen(t))
+t.send(' ')
+page2 = wait_text(t, 'WELL THEN, SHALL WE GO ON') and not CYR.search(screen(t))
+t.send(' ')
+back = wait_text(t, 'BACKPACK:')
+check('-e: the help in English, both pages', page1 and page2 and back)
+t.send('X')
+asked = wait_text(t, 'WOULD YOU CARE TO FINISH')
+t.send('y')
+score = wait_text(t, 'YOUR SCORE')
+t.wait_exit(5)
+check('-e: X asks in English, Y ends with the score', asked and score and not t.alive)
+t.cleanup()
+
+t = start(env={'STALK_PATCH': 'BP1=122 BP2=96 BP3=126'}, opts=['-e'])
+row = t.lines()[10]
+shown = row[66:].split() == ['z', '`', '~', '.', '.', '.']
+t.send('D')
+run(t, 0.2)
+t.send('z')
+run(t, 0.5)
+dropped = t.lines()[10][66:].split()[0] != 'z' and not CYR.search(screen(t))
+check('-e: junk shown as ASCII, dropped by its letter', shown and dropped, repr(row[64:].rstrip()))
+finish(t)
+t.cleanup()
+
+t = start(env={'STALK_PATCH': 'ENERGY=-5'}, opts=['-e'])
+t.send('0')
+ok = wait_text(t, 'VICTIM OF THIS DUNGEON') and wait_text(t, 'YOUR SCORE')
+m = re.search(r'BECOME THE +(\d+)(ST|ND|RD|TH) VICTIM', screen(t))
+right = bool(m) and m.group(2) == ('TH' if int(m.group(1)) % 100 // 10 == 1 else
+                                   {1: 'ST', 2: 'ND', 3: 'RD'}.get(int(m.group(1)) % 10, 'TH'))
+t.wait_exit(5)
+check('-e: death, the victim\'s ordinal, the score', ok and right and not t.alive, m.group(0) if m else '')
 t.cleanup()
 
 print('%d of %d passed' % (sum(results), len(results)))

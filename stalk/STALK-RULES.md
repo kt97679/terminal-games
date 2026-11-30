@@ -463,13 +463,23 @@ these choices for a modern terminal:
   would leave the map stays where it is).
 - `-d fair` and `-d easy` are easier rules, not in the original (below);
   `-d original`, the default, is the original.
+- `-e`, not in the original, plays it in English: every text has its
+  English in one table in `stalk.sh`, looked up by the Russian text where it
+  is written out, and codes 140-176 show as an ASCII terminal showed them
+  (`` ` ``, `a`-`z`, `{ | } ~`), typed so at the D and A prompts. The keys,
+  the layout and the game do not change. [ENGLISH.md](ENGLISH.md) explains
+  the translation.
 
 It was checked like the model: `shcheck.py` plays `stalk.sh` and
 `stalkref.py` side by side and compares the whole state (`stalk.sh` dumps it
 when `STALK_DUMP` names a file) after every turn, and with `-o` the rendered
 screen too, at each difficulty (the model has the rules of `-d` built in);
 `playtest.py` covers starting, quitting, Ctrl-C, Ctrl-Z, a small terminal,
-the keyboard, death, the next dungeon and the boss key. The emulator, the
+the keyboard, death, the next dungeon and the boss key, and the same in
+English. For `-e`, `encheck.py` reads the script: every Russian text has its
+English, with the Russian one's lines, fitting where it stood; and
+`shcheck.py --english` plays the English game against the model, comparing
+the state, the map and the panel, and the rows the messages take. The emulator, the
 model and the checkers are in `tools/` (its README says how to run them; the
 original binary is fetched by `tools/fetch.sh`, not kept here).
 

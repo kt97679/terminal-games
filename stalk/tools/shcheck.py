@@ -8,12 +8,17 @@ the screen: the model's output goes through the 15IE-00-013 translation of
 the emulator, stalk.sh's straight into a terminal emulator.
 
 usage: shcheck.py [--turns N] [--seed S] [--number X] [--rich] [--level N] [--home] [--dive N] [--quiet]
-                  [--difficulty original|fair|easy] [--original-screen]
+                  [--difficulty original|fair|easy] [--original-screen] [--english]
   --difficulty       stalk.sh -d, and the model's rules for it
   --original-screen  stalk.sh -o: then the screens are compared too (the model draws the
                      original's screen, slips with the @ included); without it only the state
+  --english          stalk.sh -e. The state is compared as ever; with --original-screen the screen is
+                     the model's with codes 140-176 shown as ASCII (the 15IE-00-013's Latin set) and
+                     the header and the labels in English: rows 0-16 must be the same (when the
+                     messages have not scrolled the map away), the messages must take the same rows
+                     (none wraps where the original's did not), and no Cyrillic may show
 """
-import json, os, random, sys, tempfile, time
+import json, os, random, re, sys, tempfile, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import pyte
@@ -110,11 +115,11 @@ def differences(a, b):
 
 
 class ModelScreen:
-    def __init__(self):
+    def __init__(self, latin=False):
         self.screen = pyte.Screen(80, 24)
         self.stream = pyte.Stream(self.screen)
         self.t = object.__new__(R.Terminal)
-        self.t.esc, self.t.so, self.t.latin, self.t.row = 0, False, False, 0
+        self.t.esc, self.t.so, self.t.latin, self.t.row = 0, False, latin, 0
 
     def feed(self, out):
         s = ''.join(self.t.translate(b) for b in out).replace('\n', '\r\n')
@@ -123,6 +128,33 @@ class ModelScreen:
 
     def lines(self):
         return [l.rstrip() for l in self.screen.display]
+
+
+CYR = re.compile('[\u0400-\u04ff]')
+# --english: what the English screen has where the model's has the original's Russian, as (row, column, text)
+EN_SCREEN = ((0, 8, 'DUNGEON    '), (1, 65, 'RATING   '), (2, 65, 'ENERGY   '), (3, 65, 'WEAPON   '),
+             (4, 65, 'DEFENCE  '), (5, 65, 'IN BANK  '), (7, 65, 'HAZARD   '), (9, 66, 'BACKPACK:'))
+HEADER = ''.join(chr(b & 0x7f) for b in 'ПОДЗЕМЕЛЬЕ'.encode('koi8-r'))   # as the Latin set shows it
+
+
+def english_differences(model_lines, sh_lines):
+    """--english: what differs between the model's screen and stalk.sh -e's, as text; and whether rows 0-16 were
+    compared (not when the messages scrolled the map away)"""
+    out = ['  row %2d shows Cyrillic: %r' % (n, l) for n, l in enumerate(sh_lines) if CYR.search(l)]
+    shape = lambda ls: ''.join('x' if l else '.' for l in ls[17:])
+    if shape(model_lines) != shape(sh_lines):
+        out.append('  the messages take rows %s in the model, %s in stalk.sh (17-23, x: used)'
+                   % (shape(model_lines), shape(sh_lines)))
+    compared = model_lines[0][8:18] == HEADER
+    if compared:
+        exp = [list(l.ljust(80)) for l in model_lines]
+        for r, c, t in EN_SCREEN:
+            exp[r][c:c + len(t)] = t
+        for n in range(17):
+            e = ''.join(exp[n]).rstrip()
+            if e != sh_lines[n]:
+                out.append('  row %2d model    %r\n         stalk.sh %r' % (n, e, sh_lines[n]))
+    return out, compared
 
 
 def patch_spec(rng, rich, level, home):
@@ -157,7 +189,7 @@ def apply_patch(g, p):
 def main():
     args = sys.argv[1:]
     turns, seed, number, quiet, dive, level, rich, home = 300, 1, None, False, 120, None, False, False
-    difficulty, original_screen = 'original', False
+    difficulty, original_screen, english = 'original', False, False
     while args:
         a = args.pop(0)
         if a == '--turns': turns = int(args.pop(0))
@@ -170,6 +202,7 @@ def main():
         elif a == '--home': home = True
         elif a == '--difficulty': difficulty = args.pop(0)
         elif a == '--original-screen': original_screen = True
+        elif a == '--english': english = True
     rng = random.Random(seed)
     if number is None:
         number = str(rng.randrange(-500, 3000))
@@ -179,7 +212,7 @@ def main():
     dumpf = tempfile.mktemp(prefix='stalkdump-')
     env = {'STALK_COUNT': str(count), 'STALK_DUMP': dumpf,
            'STALK_PATCH': ' '.join('%s=%d' % kv for kv in spec.items())}
-    opts = ['-d', difficulty] + ['-o'] * original_screen
+    opts = ['-d', difficulty] + ['-o'] * original_screen + ['-e'] * english
     term = Terminal(['bash', STALK] + opts, tag='shcheck%d' % seed, env=env)
     def wait_for(pred, limit=20.0, what='?'):
         t0 = time.time()
@@ -193,7 +226,7 @@ def main():
         except FileNotFoundError:
             return []
     try:
-        wait_for(lambda: 'ЗАГАДАЙТЕ' in '\n'.join(term.lines()), what='the title')
+        wait_for(lambda: ('THINK OF A NUMBER' if english else 'ЗАГАДАЙТЕ') in '\n'.join(term.lines()), what='the title')
         term.send('x')
         time.sleep(0.05)
         term.send(number + '\r')
@@ -202,7 +235,8 @@ def main():
         model = M.Game(hi, count, difficulty)
         model.outside = None
         apply_patch(model, spec)
-        mscreen = ModelScreen()
+        mscreen = ModelScreen(latin=english)
+        english_rows = english_skipped = 0
         gen = model.run()
         state = next(gen)
         mscreen.feed(model.out)
@@ -232,14 +266,30 @@ def main():
                 return 1
             term.pump(0.05)
             for _ in range(40):
-                if mscreen.lines() == [l.rstrip() for l in term.lines()]:
+                if (english_differences(mscreen.lines(), [l.rstrip() for l in term.lines()])[0] == [] if english
+                        else mscreen.lines() == [l.rstrip() for l in term.lines()]):
                     break
                 term.pump(0.02)
             if state == 'end':      # stalk.sh has exited: its last new line scrolled the screen
                 wait_for(lambda: not term.alive, 5, 'the end')
                 if mscreen.lines()[1:] == [l.rstrip() for l in term.lines()][:-1]:
                     mscreen.stream.feed('\x1b[24;1H\r\n')
-            if original_screen and not boss and mscreen.lines() != [l.rstrip() for l in term.lines()]:
+            if original_screen and english and not boss:
+                sh_lines = [l.rstrip() for l in term.lines()]
+                if state == 'end':      # the last new line scrolled stalk.sh's screen: Cyrillic is all to look for
+                    diff, compared = ['  row %2d shows Cyrillic: %r' % (n, l) for n, l in enumerate(sh_lines)
+                                      if CYR.search(l)], False
+                else:
+                    diff, compared = english_differences(mscreen.lines(), sh_lines)
+                english_rows += compared
+                english_skipped += not compared
+                if diff:
+                    print('turn %d: the English screen differs' % turn)
+                    print('\n'.join(diff))
+                    if os.environ.get('SHCHECK_DEBUG'):
+                        print('keys', last_keys)
+                    return 1
+            elif original_screen and not boss and mscreen.lines() != [l.rstrip() for l in term.lines()]:
                 print('turn %d: the screen differs' % turn)
                 for n, (x, y) in enumerate(zip(mscreen.lines(), term.lines())):
                     if x != y.rstrip():
@@ -254,6 +304,10 @@ def main():
                 print('game over after %d turns, score %d; dungeon in %.1fs, a turn in %.0f ms on average'
                       % (turn, model.final_score, gen_time, 1000 * sum(turn_times) / max(1, len(turn_times))))
                 print('met:', ', '.join('%s %d' % kv for kv in cover.items()))
+                if english and original_screen:
+                    print('English screen: rows 0-16 compared on %d turns, not on %d (the messages had scrolled the map away, or the game had ended)'
+                          % (english_rows, english_skipped))
+                    print('texts met:', ' | '.join(sorted(t.strip() for t in model.seen)))
                 return 0
             if turn == turns:
                 break
@@ -347,6 +401,10 @@ def main():
                 print('turn %d ok (level %d, energy %d)' % (turn, model.w(M.LEVEL), model.w(M.ENERGY)))
         print('%d turns the same; dungeon in %.1fs, a turn in %.0f ms on average'
               % (turns, gen_time, 1000 * sum(turn_times) / max(1, len(turn_times))))
+        if english and original_screen:
+            print('English screen: rows 0-16 compared on %d turns, not on %d (the messages had scrolled the map away, or the game had ended)'
+                  % (english_rows, english_skipped))
+            print('texts met:', ' | '.join(sorted(t.strip() for t in model.seen)))
         print('met:', ', '.join('%s %d' % kv for kv in cover.items()))
         return 0
     finally:

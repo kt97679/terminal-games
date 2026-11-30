@@ -28,6 +28,12 @@
 # layout the command keys are taken by their place; where a thing is named
 # (D, A) a Cyrillic letter is that letter. Enter gives CR LF, as RT-11 did.
 #
+# -e (not in the original): the game in English, translated as closely as it
+# goes (stalk/ENGLISH.md, Russian and English side by side, explains what needs
+# explaining). The keys stay; the junk's codes 140-176, Cyrillic letters on the
+# 15IE-00-013, are shown as an ASCII terminal showed them (` a-z { | } ~), and
+# where a thing is named (D, A) such a character is typed as it is shown.
+#
 # Start: type a number and Enter (it makes the dungeon). The original took the
 # first key for itself (it only ended the count that seeds the dungeon); here
 # a digit starts the number. The dungeon is built in the time the original
@@ -57,22 +63,26 @@ set -u
 # on the level above. They are mended here; true (-o) shows them as they were.
 original_screen=false
 difficulty=original # original, fair or easy (-d)
+english=false       # the messages in English, codes 140-176 as ASCII (-e)
 
 usage() {
-    echo "usage: $0 [-d difficulty] [-o] [-h]"
+    echo "usage: $0 [-d difficulty] [-e] [-o] [-h]"
     echo "  -d difficulty  original (the default), fair or easy:"
     echo "                 fair - start with a magic pick and 50 energy, energy up to 99, and"
-    echo "                 ОТДОХНУТЬ-БЫ always a turn before tiredness costs energy"
+    echo "                 ОТДОХНУТЬ-БЫ (COULD DO WITH A REST) always a turn before"
+    echo "                 tiredness costs energy"
     echo "                 easy - fair, and the lantern lights 5x5 and shows the witch's jelly"
+    echo "  -e             in English, and the junk as ASCII characters"
     echo "  -o             the original's screen, with its slips with your @"
     echo "keys: 7 8 9 4 6 1 2 3 or cursor keys - move, 5 . - ladder down and up, 0 - rest,"
     echo "      H - help (all the commands), X - quit"
     exit 0
 }
 
-while getopts ":d:oh" opt; do
+while getopts ":d:eoh" opt; do
     case $opt in
         d) case $OPTARG in original | fair | easy) difficulty=$OPTARG ;; *) usage ;; esac ;;
+        e) english=true ;;
         o) original_screen=true ;;
         *) usage ;;
     esac
@@ -109,6 +119,12 @@ done
 DISP[0]=''
 declare -A KOI=([Ъ]=127) # the codes of the Cyrillic letters
 for ((i = 96; i < 127; i++)); do KOI[${DISP[i]}]=$i; done
+if $english; then # 140-176 as an ASCII terminal showed them
+    for ((i = 96; i < 127; i++)); do
+        printf -v c %02x $i
+        printf -v 'DISP[i]' %b "\\x$c"
+    done
+fi
 
 # what each character on the map is (anything else is a bag)
 KIND=()
@@ -167,6 +183,142 @@ HELP2=$'\r\nV - СНЯТЬ КОЛЬЦО\r\nW - ВЗМАХНУТЬ ВОЛШЕБН
 GENIE=$'ЧТО, ВЛИП? ЛАДНО, ПОПРОБУЮ ТЕБЯ ПЕРЕНЕСТИ \r\nОТСЮДА. ТОЛЬКО ДОРОГОВАТО ЭТО ВСТАНЕТ...\r\nТЫ ГОТОВ? '
 NOPE=' Н Е Л Ь З Я ! ! !'
 CURSED='НА ЭТОЙ ШТУКЕ ЗАКЛЯТИЕ'
+TITLE=' ██ Б Р О Д Я Г А ██       ' # the blocks are code 177
+ASK='ЗАГАДАЙТЕ ЧИСЛО. МОЖЕТ БЫТЬ, ОНО ВАМ ПРИГОДИТСЯ... ТАМ... '
+
+# -e: the English of every Russian text above and below, by the Russian text (msg looks it up); tools/encheck.py
+# checks that every text has its English and that it fits where the Russian stood
+declare -A EN=(
+    [$'МЫШЕЛОТ (В СОБСТВЕННОМ СОКУ)']=$'A MYSHELOT (IN ITS OWN JUICE)'
+    [$'НАДПИСЬ "ЗДЕСЬ БЫЛ ВАСЯ"(ЗДЕСЬ ВАСЯ И ОСТАЛСЯ)']=$'AN INSCRIPTION "VASYA WAS HERE"(AND HERE VASYA STAYED)'
+    [$'ГРУДА КАМНЕЙ.']=$'A PILE OF STONES.'
+    [$'МЕТЛА БАБЫ ЯГИ (СЛОМАНА)']=$'BABA YAGA\'S BROOM (BROKEN)'
+    [$'ЧЕРЕП.']=$'A SKULL.'
+    [$'ПОЛУИСТЛЕВШИЙ СКЕЛЕТ']=$'A HALF-DECAYED SKELETON'
+    [$'СГОРЕВШАЯ ПЛАТА ПРОЦЕССОРА M2']=$'A BURNT-OUT M2 PROCESSOR BOARD'
+    [$'КУСОЧЕК НОЕВА КОВЧЕГА']=$'A BIT OF NOAH\'S ARK'
+    [$'ЗАПИСКА:" АВТОРЫ ЖЕЛАЮТ ВАМ ВЕРНУТЬСЯ ЖИВЫМ..."']=$'A NOTE:" THE AUTHORS WISH YOU TO RETURN ALIVE..."'
+    [$'ЧЕРНЫЙ ЯЩИК.']=$'A BLACK BOX.'
+    [$'ЛУЖА МАШИНHОГО МАСЛА']=$'A PUDDLE OF MACHINE OIL'
+    [$'ДИСТРИБУТ ОС "HOLOGRAPHYX V07" ДЛЯ ЭВМ PDP-12']=$'AN OS "HOLOGRAPHYX V07" DISTRIBUTION FOR A PDP-12'
+    [$'ДОХЛАЯ КРЫСА.']=$'A DEAD RAT.'
+    [$'ЗУДА.']=$'AN ITCH.'
+    [$'ПУСТЫШКА.']=$'AN EMPTY.'
+    [$'КУЧА СЕПУЛЕК.']=$'A HEAP OF SEPULKAS.'
+    [$'ОСТАНКИ ПРЕДЫДУЩЕГО ПУТЕШЕСТ...']=$'THE REMAINS OF THE PREVIOUS TRAVE...'
+    [$'НАДПИСЬ "ЗДЕСЬ ВЫ И ОСТАНЕТЕСЬ!"']=$'AN INSCRIPTION "HERE YOU WILL STAY!"'
+    [$'УКАЗАТЕЛЬ:\t"КАК, ВЫ ЕЩЕ ЖИВЫ? ==> 158 М."']=$'A SIGNPOST:\t"WHAT, STILL ALIVE? ==> 158 M."'
+    [$'ЗАЧИТАННЫЙ ЖУРНАЛ "ИЛЕКТРОНИКС ЭНД УАЙРЛЕСС УОРЛД(РАДИО)"']=$'A WELL-THUMBED MAGAZINE "ILEKTRONIKS END UAIRLESS UORLD(RADIO)"'
+    [$'ЖУРНАЛ "JUZHNYE DEWOCHKY" ЗА 21 АПРЕЛЯ 1989 ГОДА']=$'THE MAGAZINE "JUZHNYE DEWOCHKY" OF 21 APRIL 1989'
+    [$'АРТЕФАКТ.']=$'AN ARTIFACT.'
+    [$'НАДПИСЬ "ЗДЕСЬ-ТО МЫ ЕГО И С"ЕЛИ"']=$'AN INSCRIPTION "THIS IS WHERE WE ATE HIM"'
+    [$'НАДПИСЬ "ПРИВЕТ СИВОМУ"']=$'AN INSCRIPTION "REGARDS TO SIVY"'
+    [$'ЧТО-ТО ОЧЕНЬ МЕРЗКОЕ']=$'SOMETHING VERY NASTY'
+    [$'СЛЕДЫ ПИКНИКА.']=$'TRACES OF A PICNIC.'
+    [$'ОСЦИЛЛОГРАФ "ИО-4Б"']=$'AN OSCILLOSCOPE "IO-4B"'
+    [$'ЧЕРТ-ТЕ ЧТО.']=$'DEVIL KNOWS WHAT.'
+    [$'\r\n\t\t\t\t\t\t\t\t РЕЙТИНГ\r\n\t\t\t\t\t\t\t\t ЭНЕРГИЯ\r\n\t\t\t\t\t\t\t\t ОРУЖИЕ\r\n\t\t\t\t\t\t\t\t ЗАЩИТА\r\n\t\t\t\t\t\t\t\t В БАНКЕ\r\n\r\n\t\t\t\t\t\t\t\t ВРЕДНОСТЬ\r\n\r\n\t\t\t\t\t\t\t\t  РЮКЗАК:']=$'\r\n\t\t\t\t\t\t\t\t RATING\r\n\t\t\t\t\t\t\t\t ENERGY\r\n\t\t\t\t\t\t\t\t WEAPON\r\n\t\t\t\t\t\t\t\t DEFENCE\r\n\t\t\t\t\t\t\t\t IN BANK\r\n\r\n\t\t\t\t\t\t\t\t HAZARD\r\n\r\n\t\t\t\t\t\t\t\t  BACKPACK:'
+    [$'\r\nЛАДНО, Я КОЕ-ЧТО ПОДСКАЖУ. ИТАК: ЗДЕСЬ ТВОРИТСЯ ЧЕРТ ЗНАЕТ ЧТО,\r\nНО НА ВОСЬМОМ УРОВНЕ ЛЕЖИТ ЗОЛОТОЙ ШАР. ТОЛЬКО ДОСТАВ ЕГО, ВЫ\r\nСМОЖЕТЕ ВЫЙТИ ИЗ ПОДЗЕМЕЛЬЯ,ПРИДЯ НА ТО ЖЕ МЕСТО, ОТКУДА ВЫ ВЫШЛИ\r\nВНАЧАЛЕ. СВОИМ ГЛАЗАМ НЕ ВСЕГДА СТОИТ ДОВЕРЯТЬ!\r\n ВЫ МОЖЕТЕ ИСПОЛЬЗОВАТЬ КОМАНДЫ:\r\nA - КУПИТЬ (НА ЗОЛОТО)\r\nB - ЗАМЕНИТЬ БАТАРЕИ\r\nD - ВЫБРОСИТЬ ПРЕДМЕТ\r\nE - ПОЕСТЬ\r\nF - ПРИГОТОВИТЬСЯ К СРАЖЕНИЮ\r\nH - HELP (ЭТОТ ТЕКСТ)\r\nI - НАДЕТЬ КОЛЬЦО\r\nJ - ОБНОВИТЬ ЭКРАН\r\nK - СЛОМАТЬ СТЕНКУ (КИРКОЙ)\r\nL - ВКЛЮЧИТЬ ФОНАРЬ\r\nM - ПРИГОТОВИТЬ ОРУЖИЕ\r\nN - КЛАВИША "ИДЕТ НАЧАЛЬНИК" (ОТБОЙ ТРЕВОГИ - "P")\r\nO - ВЫКЛЮЧИТЬ ФОНАРЬ\r\nP - НАДЕТЬ ДОСПЕХИ\r\nQ - ПИТЬ\r\nR - ЧИТАТЬ ПАПИРУС\r\nS - СВИСТНУТЬ\r\nT - ВЗЯТЬ ПРЕДМЕТ, НА КОТОРОМ СТОИШЬ\r\nU - ВЫЗВАТЬ ДЖИННА (ТОЛЬКО В БЕЗНАДЕЖНОМ СЛУЧАЕ!)...\tДАЛЬШЕ? ']=$'\r\nALL RIGHT, I WILL GIVE YOU A HINT. SO: THE DEVIL KNOWS WHAT GOES ON HERE,\r\nBUT ON THE EIGHTH LEVEL LIES THE GOLDEN SPHERE. ONLY WHEN YOU HAVE IT\r\nCAN YOU LEAVE THE DUNGEON,BY COMING TO THE SAME PLACE YOU SET OUT FROM\r\nAT THE START. YOUR OWN EYES ARE NOT ALWAYS TO BE TRUSTED!\r\n YOU CAN USE THE COMMANDS:\r\nA - BUY (FOR GOLD)\r\nB - CHANGE THE BATTERIES\r\nD - THROW AN ITEM AWAY\r\nE - EAT\r\nF - GET READY TO FIGHT\r\nH - HELP (THIS TEXT)\r\nI - PUT ON A RING\r\nJ - REFRESH THE SCREEN\r\nK - BREAK A WALL (WITH A PICK)\r\nL - TURN THE LANTERN ON\r\nM - GET A WEAPON READY\r\nN - THE "BOSS IS COMING" KEY (ALL CLEAR - "P")\r\nO - TURN THE LANTERN OFF\r\nP - PUT ON ARMOUR\r\nQ - DRINK\r\nR - READ A PAPYRUS\r\nS - WHISTLE\r\nT - TAKE THE ITEM YOU ARE STANDING ON\r\nU - CALL THE GENIE (ONLY IN A HOPELESS CASE!)...\tNEXT? '
+    [$'\r\nV - СНЯТЬ КОЛЬЦО\r\nW - ВЗМАХНУТЬ ВОЛШЕБНОЙ ПАЛОЧКОЙ\r\nX - ЗАКОНЧИТЬ\r\nY - ЗАЖАРИТЬ УБЕГАЮЩЕГО ЗВЕРЯ\r\nZ - ПЕРЕВЕСТИ ДЕНЬГИ В БАНК НА СЧЕТ ПЕЩЕРЫ.\r\n/ - ПЕРЕЛОЖИТЬ ВЕЩИ В РЮКЗАКЕ\r\n   П Е Р Е Д В И Ж Е Н И Е:\r\n\r\n\t7 8 9\r\n\t4   6 \t- ДВИЖЕНИЕ ПО УРОВНЮ\r\n\t1 2 3\r\n5 - ВНИЗ ПО ЛЕСТНИЦЕ\r\n. - ВВЕРХ ПО ЛЕСТНИЦЕ\r\n0 - ОТДЫХАТЬ.\r\n\r\nИСПОЛЬЗОВАТЬ МОЖНО ЛИШЬ ВЕЩИ, ЛЕЖАЩИЕ В РЮКЗАКЕ.\r\nПРИМЕЧАНИЕ:\r\n\tВОЛШЕБНАЯ КИРКА ВЫНЕСЕТ ВАС ИЗ "КОМАРИНОЙ ПЛЕШИ" ПРИ УДАРЕ ЕЙ ВНИЗ.\r\n\r\nНУ, ЧТО, ПОЙДЕМ ДАЛЬШЕ?']=$'\r\nV - TAKE OFF A RING\r\nW - WAVE A MAGIC WAND\r\nX - FINISH\r\nY - ROAST A FLEEING BEAST\r\nZ - TRANSFER MONEY TO THE BANK, TO THE CAVE ACCOUNT.\r\n/ - REARRANGE THE BACKPACK\r\n   M O V E M E N T:\r\n\r\n\t7 8 9\r\n\t4   6 \t- MOVING ABOUT THE LEVEL\r\n\t1 2 3\r\n5 - DOWN A LADDER\r\n. - UP A LADDER\r\n0 - REST.\r\n\r\nONLY THE THINGS IN THE BACKPACK CAN BE USED.\r\nNOTE:\r\n\tA MAGIC PICK, STRUCK DOWNWARDS, WILL GET YOU OUT OF "MOSQUITO MANGE".\r\n\r\nWELL THEN, SHALL WE GO ON?'
+    [$'ЧТО, ВЛИП? ЛАДНО, ПОПРОБУЮ ТЕБЯ ПЕРЕНЕСТИ \r\nОТСЮДА. ТОЛЬКО ДОРОГОВАТО ЭТО ВСТАНЕТ...\r\nТЫ ГОТОВ? ']=$'WHAT, IN A FIX? ALL RIGHT, I\'LL TRY TO CARRY YOU \r\nOUT OF HERE. ONLY IT WILL COST YOU DEARLY...\r\nARE YOU READY? '
+    [$' Н Е Л Ь З Я ! ! !']=$' C A N \' T ! ! !'
+    [$'НА ЭТОЙ ШТУКЕ ЗАКЛЯТИЕ']=$'THERE IS A SPELL ON THIS THING'
+    [$' ██ Б Р О Д Я Г А ██       ']=$' ██ S T A L K ██       '
+    [$'ЗАГАДАЙТЕ ЧИСЛО. МОЖЕТ БЫТЬ, ОНО ВАМ ПРИГОДИТСЯ... ТАМ... ']=$'THINK OF A NUMBER. MAYBE IT WILL COME IN HANDY... THERE... '
+    [$'   ДЛЯ ПОДСКАЗКИ НАЖИМАЙТЕ "H" ']=$'   FOR A HINT PRESS "H" '
+    [$'\r\t\tТЕМНЫЙ  КОРИДОР ...     ']=$'\r\t\tDARK  CORRIDOR ...     '
+    [$'\r\t\tС К Е Л Е Т Ы . . .   ']=$'\r\t\tS K E L E T O N S . . .   '
+    [$'\r\tА-А-А-А-А-А-А-А-А-А-А-А-А . . . . . . .']=$'\r\tA-A-A-A-A-A-A-A-A-A-A-A-A . . . . . . .'
+    [$'ПРОГНИВШИЙ ПОЛ ПРОВАЛИЛСЯ...']=$'THE ROTTEN FLOOR GAVE WAY...'
+    [$'\tПОДЗЕМЕЛЬЕ ']=$'\tDUNGEON    '
+    [$'ЛЕСТНИЦА.']=$'A LADDER.'
+    [$'ЗОЛОТО.']=$'GOLD.'
+    [$'ЗОЛОТОЙ ШАР!!!']=$'THE GOLDEN SPHERE!!!'
+    [$'ВОЛШЕБНАЯ КИРКА.']=$'A MAGIC PICK.'
+    [$'ПУЗЫРЕК С НАДПИСЬЮ "DRINK ME!"']=$'A LITTLE BOTTLE LABELLED "DRINK ME!"'
+    [$'ЧЕРНАЯ ДЫРА']=$'A BLACK HOLE'
+    [$'ОЙ, КАК БОЛЬНО!...']=$'OUCH, IT HURTS!...'
+    [$'КОЛЬЦО.']=$'A RING.'
+    [$'ВЕДЬМИН СТУДЕНЬ!']=$'WITCHES\' JELLY!'
+    [$'ДОСПЕХИ.']=$'ARMOUR.'
+    [$'ОРУЖИЕ.']=$'A WEAPON.'
+    [$'СВИСТОК.']=$'A WHISTLE.'
+    [$'ЕДА!!!']=$'FOOD!!!'
+    [$'"ВП".']=$'"MW".'
+    [$'БАТАРЕИ.']=$'BATTERIES.'
+    [$'КОМАРИНАЯ ПЛЕШЬ']=$'MOSQUITO MANGE'
+    [$'ПАПИРУС.']=$'A PAPYRUS.'
+    [$'ХОЛОДНАЯ, СКОЛЬЗКАЯ РУКА СХВАТИЛА ВАС ЗА ГОРЛО...']=$'A COLD, SLIPPERY HAND HAS GRABBED YOU BY THE THROAT...'
+    [$'НЕДУРСТВЕННО!']=$'NOT HALF BAD!'
+    [$'ТЬФУ...']=$'UGH...'
+    [$'СВЕРТОК. С"ЕДИМ?']=$'A PARCEL. SHALL WE EAT IT?'
+    [$'БРОДЯЧИЙ ТОРГОВЫЙ АВТОМАТ']=$'A WANDERING VENDING MACHINE'
+    [$'ПРИЗРАК.']=$'A GHOST.'
+    [$'МЕШОК С НАДПИСЬЮ "TAKE ME!"']=$'A BAG LABELLED "TAKE ME!"'
+    [$'НУ, СЕЙЧАС ОН ВАМ ПОКАЖЕТ...']=$'WELL, NOW HE WILL SHOW YOU...'
+    [$'ЗАЩИЩАЙТЕСЬ ЖЕ!!!']=$'DO DEFEND YOURSELF!!!'
+    [$'ГОТОВ!']=$'DONE FOR!'
+    [$'З В Е Р Ь !']=$'B E A S T !'
+    [$' БЕЗ ЛЕСТНИЦЫ?']=$' WITHOUT A LADDER?'
+    [$'ТАМ!']=$'THERE!'
+    [$'ГДЕ ЗОЛОТО-ТО?']=$'WHERE\'S THE GOLD, THEN?'
+    [$'СПАСИБО!']=$'THANK YOU!'
+    [$'ЕДА ЮК!']=$'FOOD YOK!'
+    [$'БЕРЕМ']=$'TAKING IT'
+    [$'РЮКЗАК ПОЛОН']=$'THE BACKPACK IS FULL'
+    [$'ДОСПЕХИ НАДЕТЫ']=$'ARMOUR PUT ON'
+    [$'НЕТУ']=$'NONE'
+    [$'ОРУЖИЕ ПРИГОТОВЛЕНО']=$'WEAPON AT THE READY'
+    [$'НЕТУ!']=$'NONE!'
+    [$'БАТАРЕИ ЗАМЕНЕНЫ']=$'BATTERIES CHANGED'
+    [$'БАТАРЕЙ НЕТ']=$'NO BATTERIES'
+    [$'ФОНАРЬ ВКЛЮЧЕН']=$'THE LANTERN IS ON'
+    [$'БАТАРЕИ СЕЛИ.НАДО БЫЛО ЭКОНОМИТЬ ... ']=$'BATTERIES DEAD.SHOULD HAVE SAVED THEM ... '
+    [$'ФОНАРЬ ВЫКЛЮЧЕН']=$'THE LANTERN IS OFF'
+    [$'ПЕРЕСТРОЙКА В РЮКЗАКЕ']=$'PERESTROIKA IN THE BACKPACK'
+    [$'У-Р-Р-Р-А-А ! ! !']=$'H-U-R-R-R-A-H ! ! !'
+    [$'ЗАКОНЧИТЬ ИЗВОЛИТЕ? ']=$'WOULD YOU CARE TO FINISH? '
+    [$'А ВЕДЬ ПРЕДУПРЕЖДАЛИ...']=$'AND YOU WERE WARNED...'
+    [$'СИЛОВОЕ ПОЛЕ ВКЛЮЧЕНО!']=$'THE FORCE FIELD IS ON!'
+    [$'КОЛЬЦА НЕТ']=$'NO RING'
+    [$'ЧТО-ЧТО?']=$'WHAT, WHAT?'
+    [$'ПИТЬ НЕЧЕГО']=$'NOTHING TO DRINK'
+    [$'ЧУВСТВУЕТЕ ПРИЛИВ СИЛ?']=$'FEEL A SURGE OF STRENGTH?'
+    [$'ТРЕЗВОСТЬ-НОРМА НАШЕЙ ЖИЗНИ !']=$'SOBRIETY-THE NORM OF OUR LIFE !'
+    [$'ЧТО ВЫБРОСИТЬ? ']=$'WHAT TO THROW AWAY? '
+    [$'ОДНАКО, СВИСТОК НУЖЕН']=$'HOWEVER, A WHISTLE IS NEEDED'
+    [$'Б А М - М - М ! ! !']=$'B A M - M - M ! ! !'
+    [$'УНИЧТОЖЕНИЕ ЗВЕРЯ']=$'DESTRUCTION OF THE BEAST'
+    [$'МАХАТЬ-ТО НЕЧЕМ !']=$'NOTHING TO WAVE, THOUGH !'
+    [$'ВЫПУСТИЛИ ДО ГОСПРИЕМКИ...']=$'RELEASED BEFORE STATE ACCEPTANCE...'
+    [$'"ДА БУДЕТ СВЕТ..."']=$'"LET THERE BE LIGHT..."'
+    [$'ПОКА ВЫ ЛЕТЕЛИ СКВОЗЬ ЭТАЖИ, "ВП" ПОТЕРЯЛАСЬ']=$'WHILE YOU FLEW THROUGH THE FLOORS, THE "MW" GOT LOST'
+    [$'ПРЕВРАЩЕНИЕ ДОГОНЯЮЩЕГО ЗВЕРЯ']=$'TRANSFORMATION OF THE CHASING BEAST'
+    [$'А ЧИТАТЬ-ТО И НЕЧЕГО']=$'BUT THERE IS NOTHING TO READ'
+    [$'"APCHXYZZYURR!!!"... ЗАКЛЯТИЕ СНЯТО']=$'"APCHXYZZYURR!!!"... THE SPELL IS BROKEN'
+    [$'НАДПИСЬ ГЛАСИТ: "САМ ДУРАК"']=$'IT SAYS: "YOU\'RE A FOOL YOURSELF"'
+    [$'ЛЕСТНИЦА -']=$'A LADDER -'
+    [$'ЗОЛОТОЙ ШАР УКРАДЕН!']=$'THE GOLDEN SPHERE IS STOLEN!'
+    [$'ЗОЛОТОЙ ШАР - 8']=$'THE GOLDEN SPHERE - 8'
+    [$'ПОДОЙДИ БЛИЖЕ К АВТОМАТУ!']=$'COME CLOSER TO THE MACHINE!'
+    [$'ЧЕГО ИЗВОЛИТЕ?']=$'WHAT IS YOUR PLEASURE?'
+    [$'\rП О Л У Ч И Т Е !']=$'\rH E R E   Y O U   A R E !'
+    [$'ПОДАЮ ТОЛЬКО ПО ПЯТНИЦАМ!']=$'I GIVE ALMS ONLY ON FRIDAYS!'
+    [$'А СТЕНКУ ВЫ БУДЕТЕ ЛБОМ ПРОШИБАТЬ...']=$'WILL YOU BREAK THE WALL WITH YOUR HEAD...'
+    [$'НАПРАВЛЕНИЕ? ']=$'DIRECTION? '
+    [$'КУСОК СВОДА ОБРУШИЛСЯ И РАСКОЛОЛСЯ О ВАШУ ГЛУПУЮ ГОЛОВУ']=$'A PIECE OF THE VAULT FELL AND SHATTERED ON YOUR STUPID HEAD'
+    [$'НУ, ЧЕГО РАЗМАХАЛСЯ?']=$'WELL, WHY ALL THE SWINGING?'
+    [$'ДЖИНН В ОТГУЛЕ']=$'THE GENIE HAS A DAY OFF'
+    [$'СИЛЫ НА ИСХОДЕ']=$'STRENGTH RUNNING OUT'
+    [$'ФОНАРЬ ГАСНЕТ']=$'LANTERN GOING OUT'
+    [$'ОТДОХНУТЬ-БЫ']=$'COULD DO WITH A REST'
+    [$'\tВОТ ВЫ И СТАЛИ']=$'\tSO YOU HAVE BECOME THE'
+    [$'-ОЙ ЖЕРТВОЙ ЭТОГО ПОДЗЕМЕЛЬЯ.']=$' VICTIM OF THIS DUNGEON.'
+    [$'КАК, ВЫ ВЕРНУЛИСЬ?! НУ И НУ !!!\r\nА ДАЛЬШЕ ПОЙДЕТЕ?']=$'WHAT, YOU ARE BACK?! WELL, WELL !!!\r\nWILL YOU GO ON?'
+    [$'А РАСПЛАЧИВАТЬСЯ КТО БУДЕТ?']=$'AND WHO IS GOING TO PAY?'
+    [$'ВАШ СЧЕТ -']=$'YOUR SCORE -'
+    [$'*** (C)УЛЬЯНОВСК УЛПИ "ГОЛОГРАФИЯ"***']=$'*** (C)ULYANOVSK ULPI "HOLOGRAPHY"***'
+)
 
 # the game's state, names as in STALK-RULES.md
 declare -ai MAPC=() ATTR=()  # character and attribute of every cell, index level * 512 + (row - 1) * 32 + column - 1
@@ -226,8 +378,12 @@ write_int() {
 }
 
 msg() {
-    # Arguments: 1 - text, 2 - 1 when a new line follows (optional)
-    screen_buffer+=$1
+    # Arguments: 1 - text (with -e its English), 2 - 1 when a new line follows (optional)
+    if [[ $english == true && -n $1 ]]; then
+        screen_buffer+=${EN["$1"]-$1}
+    else
+        screen_buffer+=$1
+    fi
     ((${2:-0})) && screen_buffer+=$'\r\n'
 }
 
@@ -324,6 +480,10 @@ getkey() {
     if [[ ${1:-} == item && -n ${KOI[${k^^}]:-} ]]; then
         KEY=${KOI[${k^^}]}
         return
+    fi
+    if [[ ${1:-} == item ]] && $english; then # 140-176 typed as they are shown
+        printf -v KEY %d "'$k"
+        ((KEY >= 96 && KEY <= 126)) && return
     fi
     # a Russian layout: the Latin key at the same place
     local ru='ЙЦУКЕНГШЩЗХЪФЫВАПРОЛДЖЭЯЧСМИТЬБЮйцукенгшщзхъфывапролджэячсмитьбю'
@@ -1364,6 +1524,7 @@ end_of_turn() {
         I=R
         msg $'\tВОТ ВЫ И СТАЛИ'
         write_int I 4
+        $english && ordinal I
         msg '-ОЙ ЖЕРТВОЙ ЭТОГО ПОДЗЕМЕЛЬЯ.' 1
         score
         return
@@ -1383,6 +1544,14 @@ end_of_turn() {
     fi
 }
 
+ordinal() {
+    # Arguments: 1 - a number: its English ordinal ending (-e: THE 123RD VICTIM)
+    local -i n=$(($1))
+    local s=TH
+    ((n % 100 / 10 == 1)) || case $((n % 10)) in 1) s=ST ;; 2) s=ND ;; 3) s=RD ;; esac
+    puts $s
+}
+
 score() {
     local -i t
     ((t = ENERGY + WEAPON + ARMOUR + BANK / 5, I = RATING + t / 3))
@@ -1400,8 +1569,9 @@ title() {
     local -i t0 count
     screen=title
     msg '*** (C)УЛЬЯНОВСК УЛПИ "ГОЛОГРАФИЯ"***' 1
-    puts $' \e[H\e[J\e[H ██ Б Р О Д Я Г А ██       \r\n'
-    msg 'ЗАГАДАЙТЕ ЧИСЛО. МОЖЕТ БЫТЬ, ОНО ВАМ ПРИГОДИТСЯ... ТАМ... '
+    puts $' \e[H\e[J\e[H'
+    msg "$TITLE" 1
+    msg "$ASK"
     flush_screen
     while read -r -t 0 && IFS= read -r -n1 -d '' -t 0.01 k; do :; done # keys typed before
     now_us; t0=NOW
@@ -1489,7 +1659,10 @@ on_resume() {
     printf '\e[1;24r'
     case $screen in
         title|number)
-            printf '\e[H\e[J ██ Б Р О Д Я Г А ██       \r\nЗАГАДАЙТЕ ЧИСЛО. МОЖЕТ БЫТЬ, ОНО ВАМ ПРИГОДИТСЯ... ТАМ... '
+            puts $'\e[H\e[J'
+            msg "$TITLE" 1
+            msg "$ASK"
+            flush_screen
             [[ $screen == number ]] && { printf '%s' "$numline"; show_cursor; } ;;
         game) hide_cursor; show_game ;;
         help) hide_cursor; clear_screen; msg "$HELP1"; msg "$HELP2" ;;
