@@ -36,12 +36,15 @@ translation (Olena Bormashenko) renamed some of them - witches' jelly is hell sl
 | `ВЕДЬМИН СТУДЕНЬ!` | `WITCHES' JELLY!` | the novel's jelly that dissolves bones |
 | `КОМАРИНАЯ ПЛЕШЬ` | `MOSQUITO MANGE` | the novel's patch of crushing gravity |
 | `ПУСТЫШКА.` | `AN EMPTY.` | one of the novel's artifacts |
+| `ЗУДА.` | `AN ITCHER.` | the novel's artifact that, squeezed between the fingers, fills people and animals with dread; Red throws one into a spittoon |
 | `СЛЕДЫ ПИКНИКА.` | `TRACES OF A PICNIC.` | the novel's title: the Visitation as a picnic by the road |
 
 ## The jokes and the references
 
 | Russian | English | |
 |---|---|---|
+| `МЫШЕЛОТ (В СОБСТВЕННОМ СОКУ)` | `A MOUSALOT (IN ITS OWN JUICE)` | мышь, a mouse, and кашалот, a cachalot (the sperm whale), made into one beast; "in its own juice" is how Soviet tinned fish was labelled |
+| `НАДПИСЬ "ПРИВЕТ СИВОМУ"` | `AN INSCRIPTION "HI TO GREYHEAD"` | сивый, grey-haired, as a nickname |
 | `НАДПИСЬ "ЗДЕСЬ БЫЛ ВАСЯ"(ЗДЕСЬ ВАСЯ И ОСТАЛСЯ)` | `AN INSCRIPTION "VASYA WAS HERE"(AND HERE VASYA STAYED)` | Russian graffiti, as "Kilroy was here" is English |
 | `КУЧА СЕПУЛЕК.` | `A HEAP OF SEPULKAS.` | Stanisław Lem's *Star Diaries*: sepulkas are "used for sepuling", and never explained |
 | `МЕТЛА БАБЫ ЯГИ (СЛОМАНА)` | `BABA YAGA'S BROOM (BROKEN)` | the witch of Russian fairy tales flies in a mortar and sweeps her tracks with a broom |
@@ -68,20 +71,10 @@ translation (Olena Bormashenko) renamed some of them - witches' jelly is hell sl
 | `ЗАЩИТА` | `DEFENCE` | the panel's word for what armour gives |
 | `ОСТАНКИ ПРЕДЫДУЩЕГО ПУТЕШЕСТ...` | `THE REMAINS OF THE PREVIOUS TRAVE...` | the traveller is cut off in the original too |
 
-## Not known
-
-The translation is a guess for these; corrections are welcome.
-
-| Russian | English | |
-|---|---|---|
-| `МЫШЕЛОТ (В СОБСТВЕННОМ СОКУ)` | `A MYSHELOT (IN ITS OWN JUICE)` | perhaps мышь, a mouse, and кашалот, a sperm whale; "in its own juice" is how Soviet tinned fish was labelled |
-| `ЗУДА.` | `AN ITCH.` | from зуд, an itch; perhaps an artifact in the novel's manner |
-| `НАДПИСЬ "ПРИВЕТ СИВОМУ"` | `AN INSCRIPTION "REGARDS TO SIVY"` | Сивый, "grey", a nickname; whose, unknown |
-| `ОСЦИЛЛОГРАФ "ИО-4Б"` | `AN OSCILLOSCOPE "IO-4B"` | the name of a Soviet instrument, as far as we know |
-
 ## Sources
 
-- *Roadside Picnic*, its translations and its terms: [Wikipedia](https://en.wikipedia.org/wiki/Roadside_Picnic).
+- *Roadside Picnic*, its translations and its terms: [Wikipedia](https://en.wikipedia.org/wiki/Roadside_Picnic);
+  the itcher: [Ответы Mail](https://otvet.mail.ru/question/199946269), on what the novel says of it.
 - Sepulkas: [Wikipedia](https://en.wikipedia.org/wiki/Sepulka).
 - *Wireless World* and its names: [Wikipedia](https://en.wikipedia.org/wiki/Electronics_World).
 - The Elektronika 60 and its M2 board: [Wikipedia](https://en.wikipedia.org/wiki/Electronika_60).

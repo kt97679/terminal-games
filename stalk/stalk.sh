@@ -189,7 +189,7 @@ ASK='ЗАГАДАЙТЕ ЧИСЛО. МОЖЕТ БЫТЬ, ОНО ВАМ ПРИГ�
 # -e: the English of every Russian text above and below, by the Russian text (msg looks it up); tools/encheck.py
 # checks that every text has its English and that it fits where the Russian stood
 declare -A EN=(
-    [$'МЫШЕЛОТ (В СОБСТВЕННОМ СОКУ)']=$'A MYSHELOT (IN ITS OWN JUICE)'
+    [$'МЫШЕЛОТ (В СОБСТВЕННОМ СОКУ)']=$'A MOUSALOT (IN ITS OWN JUICE)'
     [$'НАДПИСЬ "ЗДЕСЬ БЫЛ ВАСЯ"(ЗДЕСЬ ВАСЯ И ОСТАЛСЯ)']=$'AN INSCRIPTION "VASYA WAS HERE"(AND HERE VASYA STAYED)'
     [$'ГРУДА КАМНЕЙ.']=$'A PILE OF STONES.'
     [$'МЕТЛА БАБЫ ЯГИ (СЛОМАНА)']=$'BABA YAGA\'S BROOM (BROKEN)'
@@ -202,7 +202,7 @@ declare -A EN=(
     [$'ЛУЖА МАШИНHОГО МАСЛА']=$'A PUDDLE OF MACHINE OIL'
     [$'ДИСТРИБУТ ОС "HOLOGRAPHYX V07" ДЛЯ ЭВМ PDP-12']=$'AN OS "HOLOGRAPHYX V07" DISTRIBUTION FOR A PDP-12'
     [$'ДОХЛАЯ КРЫСА.']=$'A DEAD RAT.'
-    [$'ЗУДА.']=$'AN ITCH.'
+    [$'ЗУДА.']=$'AN ITCHER.'
     [$'ПУСТЫШКА.']=$'AN EMPTY.'
     [$'КУЧА СЕПУЛЕК.']=$'A HEAP OF SEPULKAS.'
     [$'ОСТАНКИ ПРЕДЫДУЩЕГО ПУТЕШЕСТ...']=$'THE REMAINS OF THE PREVIOUS TRAVE...'
@@ -212,7 +212,7 @@ declare -A EN=(
     [$'ЖУРНАЛ "JUZHNYE DEWOCHKY" ЗА 21 АПРЕЛЯ 1989 ГОДА']=$'THE MAGAZINE "JUZHNYE DEWOCHKY" OF 21 APRIL 1989'
     [$'АРТЕФАКТ.']=$'AN ARTIFACT.'
     [$'НАДПИСЬ "ЗДЕСЬ-ТО МЫ ЕГО И С"ЕЛИ"']=$'AN INSCRIPTION "THIS IS WHERE WE ATE HIM"'
-    [$'НАДПИСЬ "ПРИВЕТ СИВОМУ"']=$'AN INSCRIPTION "REGARDS TO SIVY"'
+    [$'НАДПИСЬ "ПРИВЕТ СИВОМУ"']=$'AN INSCRIPTION "HI TO GREYHEAD"'
     [$'ЧТО-ТО ОЧЕНЬ МЕРЗКОЕ']=$'SOMETHING VERY NASTY'
     [$'СЛЕДЫ ПИКНИКА.']=$'TRACES OF A PICNIC.'
     [$'ОСЦИЛЛОГРАФ "ИО-4Б"']=$'AN OSCILLOSCOPE "IO-4B"'
