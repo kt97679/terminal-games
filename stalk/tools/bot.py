@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 """A STALK player with a sensible strategy, on the reference model (which plays exactly like
 the original and stalk.sh). It knows what a player knows: the cells drawn on the screen
 (seen), the 3x3 under the lantern, the messages, the panel and its own backpack, and what

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 """rt11play - plays an RT-11 program (.SAV) for soviet PDP-11 clones in a modern terminal.
 
 A small PDP-11 (with the EIS and FIS instructions) runs the program. The

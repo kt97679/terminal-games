@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 # batch-sh.sh first last [shcheck options]: shcheck games (stalk.sh against the model), two at a
 # time, in four modes; more options (--difficulty fair, --original-screen) go to every game
 mkdir -p runs-sh

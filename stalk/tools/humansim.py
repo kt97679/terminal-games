@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 """A simulated human playing STALK, to judge how the game feels and what difficulty
 changes would do.
 

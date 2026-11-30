@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 """Compact view of the STALK listing with the compiler's idioms folded.
 
 usage: v.py start end   (octal)

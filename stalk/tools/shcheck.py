@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 """Plays stalk.sh (in a pseudo-terminal) and the reference model stalkref.py
 (checked against the original) side by side with the same seed and keys.
 After every turn it compares the whole game state (stalk.sh dumps it) and

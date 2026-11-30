@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 """Reference model of STALK (БРОДЯГА, 1989), written from the disassembly.
 
 The game's globals are kept in a byte array laid out as in the original

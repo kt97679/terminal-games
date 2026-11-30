@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 """stalk.sh as a player meets it: start, quit, Ctrl-C, Ctrl-Z and fg at three
 places, a small terminal, Enter, a Russian layout, cursor keys, death, the
 way home into the next dungeon, the boss key."""

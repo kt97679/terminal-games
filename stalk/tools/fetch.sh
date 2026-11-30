@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 # fetch.sh - the original games and what these tools make of them, into this folder. They are not kept in the
 # repository (their copyright is not known); they come from the RT-11 disk images of the soviet-tetris project:
 #   STALK.SAV, XONIX.SAV      games.dsk in disks.zip, https://github.com/corkscrewey/soviet-tetris/releases/tag/files

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 """Plays the original STALK (in the emulator) and the reference model side by
 side with the same keys, and after every turn compares the game's memory and
 everything it sent to the terminal.

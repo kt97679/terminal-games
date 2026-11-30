@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 
 # Stalk game written in pure bash
 #
@@ -45,11 +47,6 @@
 # with, lets energy grow to 99, and says ОТДОХНУТЬ-БЫ always one turn before
 # tiredness costs energy; easy also makes the lantern light 5x5 and show the
 # witch's jelly. The score then names the difficulty.
-#
-# This program is free software. It comes without any warranty, to the extent
-# permitted by applicable law. You can redistribute it and/or modify it under
-# the terms of the Do What The Fuck You Want To Public License, Version 2, as
-# published by Sam Hocevar. See http://www.wtfpl.net/ for more details.
 
 set -u
 

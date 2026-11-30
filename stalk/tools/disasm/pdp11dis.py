@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 """Small PDP-11 disassembler for RT-11 .SAV images (loaded at address 0).
 
 usage: pdp11dis.py file.sav [start_octal ...]

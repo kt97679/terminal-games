@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 
 # Missile Command game written in pure bash
 #

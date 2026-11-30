@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 """Plays games with the bot and looks at every screen (the original's output, as the
 15IE-00-013 would show it; stalk.sh's is the same byte for byte) for artifacts.
 

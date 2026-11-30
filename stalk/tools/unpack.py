@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 """Writes STALK.MEM: memory 0-060017 of STALK.SAV after its own unpacker has run
 (the image the disassembly and stalkref.py use)."""
 import os, sys

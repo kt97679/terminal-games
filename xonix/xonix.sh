@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 
 # Xonix game written in pure bash
 #
@@ -35,11 +37,6 @@
 # Keys: 8 4 6 5 (keypad cross), cursor keys, w a s d or k h j l - move,
 # space - stop, p - pause, ctrl-l - back to the title, q or 2 escapes - quit.
 # On the title: ctrl-o (or enter) - start, ctrl-l or q - quit.
-#
-# This program is free software. It comes without any warranty, to the extent
-# permitted by applicable law. You can redistribute it and/or modify it under
-# the terms of the Do What The Fuck You Want To Public License, Version 2, as
-# published by Sam Hocevar. See http://www.wtfpl.net/ for more details.
 
 set -u
 

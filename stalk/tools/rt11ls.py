@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 """List / extract files from an RT-11 disk image."""
 import struct, sys, os
 R50 = " ABCDEFGHIJKLMNOPQRSTUVWXYZ$.%0123456789"

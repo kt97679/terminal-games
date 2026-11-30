@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 # humansim-runs.sh - the nine runs behind the table in ../STALK-RULES.md (Difficulty): three kinds of player at
 # each difficulty, 50 evenings of up to five games each. About 25 minutes; the reports go to stdout.
 #     sh stalk/tools/humansim-runs.sh > humansim-table.txt

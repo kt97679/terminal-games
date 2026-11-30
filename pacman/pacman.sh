@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2019-2026 Kirill Timofeev
 
 # Pacman game written in pure bash
 #

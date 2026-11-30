@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 """A few set-up situations the random games rarely reach, each played in the
 original and in the model with fixed keys and compared after every turn."""
 import sys

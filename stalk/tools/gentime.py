@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 """How long the original takes, at the emulator's 500000 instructions a second, from the
 Enter after the number to each message of the dungeon generation and to the level screen."""
 import sys, time

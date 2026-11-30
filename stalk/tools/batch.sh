@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 # batch.sh first last : lockstep games with seeds first..last, in four test modes
 mkdir -p runs
 for s in $(seq $1 $2); do

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 """Annotated disassembly of STALK.MEM (the unpacked STALK.SAV, loaded at 0).
 
 usage: stalkdis.py STALK.MEM [names.txt] > stalk-full.dis

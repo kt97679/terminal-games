@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
 """Writes strings.json: every string the game writes (address, length) from the listing."""
 import json, os, re
 HERE = os.path.dirname(os.path.abspath(__file__))
