@@ -1,5 +1,29 @@
 #!/bin/bash
 
+# Pacman game written in pure bash
+#
+# This is a port of the PACMAN game by Glen Hoffing (RCA Government
+# Communications Systems, 1982) written in RATFOR for PDP-11 running RSX-11M
+# and distributed on the DECUS RSX83a tape. Original sources are in
+# ../ftp.nvg.ntnu.no/pub/mirrors/metalab.unc.edu/computer-science/history/pdp-11/rsx/decus/rsx83a/312354/pac*
+#
+# The maze, the monsters' moves and speeds, the timings and the scores are
+# those of the original, and so are its VT100 special graphics characters:
+# the maze's lines, the dots, the energizers, and the monsters you can eat
+# (a diamond, a checkerboard when that is ending). The monsters themselves
+# were the VT100 symbols for LF, CR, FF and NL, missing in many modern fonts,
+# so they are shown as % $ # & (-o shows the symbols), and the door is a
+# lower block instead of scan line 7. Pacman is @ here, an asterisk in the
+# original. -a uses plain ascii.
+#
+# Keys: 8 / 2 / 4 / 6 (the original's keypad) or cursor keys - up / down /
+# left / right, q or 2 escapes - quit, ctrl-z - suspend (fg redraws). Pacman
+# keeps moving until a wall; a turn that is not open yet is remembered and
+# made at the first opening.
+#
+# Original names of variables are kept to simplify comparison with the
+# RATFOR code.
+
 set -u
 
 declare -i board=-1
@@ -107,6 +131,22 @@ use_ascii=false
 # some VT100 characters (like scan line 7 used for the door) are missing in
 # many modern fonts, so look-alikes are printed instead, unless this is true
 use_vt100_chars=false
+
+usage() {
+    echo "usage: $0 [-a] [-o] [-h]"
+    echo "  -a  use plain ascii instead of VT100 graphic characters"
+    echo "  -o  use original VT100 characters, even those missing in many fonts"
+    echo "keys: 8 2 4 6 or arrows - move up, down, left, right, q - quit"
+    exit 0
+}
+
+while getopts ":aoh" opt; do
+    case $opt in
+        a) use_ascii=true ;;
+        o) use_vt100_chars=true ;;
+        *) usage ;;
+    esac
+done
 
 if $use_ascii; then
     DOOR="="
