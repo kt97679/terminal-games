@@ -19,7 +19,7 @@ LMAN=('?' '%' '!')
 CMAN=('?' '$' '!')
 FMAN=('?' '#' '!')
 NMAN=('?' '&' '!')
-PMAN="0"
+PMAN="@"
 
 EATCHR=('2' '4' '8' 'X')
 declare -i EATSCO=(200 400 800 1600)
@@ -104,6 +104,9 @@ declare -i fdir frow fcol fprisn fdir
 declare -i ndir nrow ncol nprisn ndir
 
 use_ascii=false
+# some VT100 characters (like scan line 7 used for the door) are missing in
+# many modern fonts, so look-alikes are printed instead, unless this is true
+use_vt100_chars=false
 
 if $use_ascii; then
     DOOR="="
@@ -141,6 +144,21 @@ else
     TOMBST="g"
     PREFIX='\e(0'
     SUFFIX='\e(B'
+fi
+DOOR_SHOW=$DOOR # door as it is printed (DOOR itself is used in the maze data)
+$use_ascii || $use_vt100_chars || DOOR_SHOW=$'\e(B\xe2\x96\x81\e(0' # lower 1/8 block instead of scan line 7
+
+# The monsters as the original drew them, from the VT100 special graphics set: a diamond
+# when they can be eaten and a checkerboard when that is ending ('?' and '!' remain for
+# ascii). The original's monsters themselves were the VT100 symbols for LF, CR, FF and NL;
+# many modern fonts lack those, so they are shown only with use_vt100_chars, and then in
+# Unicode, as terminals do not agree on the VT100 code of the last one.
+if ! $use_ascii; then
+    LMAN[GOOD]=$'\e(0`\e(B' CMAN[GOOD]=$'\e(0`\e(B' FMAN[GOOD]=$'\e(0`\e(B' NMAN[GOOD]=$'\e(0`\e(B'
+    LMAN[BLINK]=$'\e(0a\e(B' CMAN[BLINK]=$'\e(0a\e(B' FMAN[BLINK]=$'\e(0a\e(B' NMAN[BLINK]=$'\e(0a\e(B'
+    if $use_vt100_chars; then
+        LMAN[BAD]='␊' CMAN[BAD]='␍' FMAN[BAD]='␌' NMAN[BAD]='␤'
+    fi
 fi
 
 maze=(
@@ -212,10 +230,14 @@ show_cursor() {
 }
 
 draw_maze() {
+    local -i y
     clear
-    for x in "${maze[@]}"; do
-        echo -e "${PREFIX}${x}${SUFFIX}"
-    done
+    # lines are positioned explicitly: newline after the last line
+    # would scroll 24 line terminal and shift the maze up
+    for ((y = 0; y < RMAR; y++)) {
+        xyprint 0 $y "${PREFIX}${maze[y]//"$DOOR"/"$DOOR_SHOW"}${SUFFIX}"
+    }
+    flush_screen
 }
 
 get_board_at_xy() {
@@ -231,7 +253,7 @@ is_wall_at_xy() {
     ((y > RMAR - 1)) && ((y = 0))
     chr="$(get_board_at_xy $x $y)"
     case "$chr" in
-        $SPACE|$DOTCHR|$TUNCHR|$EGZCHR) return 1 ;;
+        "$SPACE"|"$DOTCHR"|"$TUNCHR"|"$EGZCHR") return 1 ;;
     esac
     return 0
 }
@@ -263,18 +285,18 @@ init_mstate() {
             chr="$(get_board_at_xy $c $r)"
             ((mstate[i] = 0))
             case "$chr" in
-                $DOTCHR) # this is a dot position
+                "$DOTCHR") # this is a dot position
                     ((mstate[i] = DOT)) # set the dot bit
 	            ((dotcnt++)) # increment dot count
                     ;;
-                $EGZCHR) # this is an energizer position
+                "$EGZCHR") # this is an energizer position
 	            ((mstate[i] = EGZ)) # set the energizer bit
 	            ((dotcnt++)) # increment dot count
                     ;;
-                $SPACE)
+                "$SPACE")
                     ((mstate[i] = 0))
                     ;;
-                $TUNCHR) # this is a tunnel location
+                "$TUNCHR") # this is a tunnel location
 	            ((mstate[i] = TUNNEL)) # set tunnel bit, and set
                     ;;
                 *) continue ;;
@@ -314,7 +336,7 @@ update_score() {
 	extra=1
         update_pacmen
     }
-    xyprint 70 5 $score
+    xyprint 70 5 "$score"
 }
 
 redraw_location() {
@@ -353,10 +375,10 @@ restart_board() {
         update_pacmen # show total pacmen available
         update_score 0
 	for i in ${!frutbl[@]}; do # redisplay captured fruit
-            xyprint ${FRUDSC[$i]} ${FRUDSR[$i]} ${frutbl[$i]}
+            xyprint ${FRUDSC[$i]} ${FRUDSR[$i]} "${frutbl[$i]}"
 	done
     else # else if just eaten...
-        xyprint $col $row "$SPACE"
+        redraw_location $col $row
 	#
 	# restore character where each monster was (dot,energizer, or space)
 	#
@@ -381,23 +403,23 @@ restart_board() {
     nprisn=1
     row=INIROW
     col=INICOL
-    xyprint $col $row $PMAN # place pacman at initial loc
+    xyprint $col $row "$PMAN" # place pacman at initial loc
     lrow=LPRISR
     lcol=LPRISC
     ldir=HALT
-    xyprint $lcol $lrow ${LMAN[$state]} # do the same for monsters
+    xyprint $lcol $lrow "${LMAN[$state]}" # do the same for monsters
     crow=CPRISR
     ccol=CPRISC
     cdir=HALT
-    xyprint $ccol $crow ${CMAN[$state]}
+    xyprint $ccol $crow "${CMAN[$state]}"
     frow=FPRISR
     fcol=FPRISC
     fdir=HALT
-    xyprint $fcol $frow ${FMAN[$state]}
+    xyprint $fcol $frow "${FMAN[$state]}"
     nrow=NPRISR
     ncol=NPRISC
     ndir=HALT
-    xyprint $ncol $nrow ${NMAN[$state]}
+    xyprint $ncol $nrow "${NMAN[$state]}"
 }
 
 colide() {
@@ -418,7 +440,7 @@ colide() {
             ((paccnt--)) # decrement pacman count
             ((paccnt <= 0)) && exit # if no pacmen left, game is over
             update_pacmen
-	    xyprint $col $row "$SPACE" # else rewrite a space
+	    redraw_location $col $row # else rewrite a space (or tunnel)
         }
 #
 #	if the state is not bad (pacman is eating) and a collision has
@@ -428,69 +450,69 @@ colide() {
     else
         (( col == lcol && row == lrow )) && {
             update_score $((EATSCO[eatcnt]))
-            xyprint $col $row ${EATCHR[$eatcnt]}
+            xyprint $col $row "${EATCHR[$eatcnt]}"
             flush_screen
-            ((++eatcnt > 3)) && {
+            ((++eatcnt > 4)) && {
 	      state=BAD
 	      eatcnt=0
 	    }
             snore 1
-            xyprint $col $row $PMAN
+            xyprint $col $row "$PMAN"
 	    lrow=LPRISR
 	    lcol=LPRISC
-	    xyprint $lcol $lrow ${LMAN[$BAD]} # move him to prison
+	    xyprint $lcol $lrow "${LMAN[$BAD]}" # move him to prison
             flush_screen
 	    lprisn=1 # mark him in prison
             ((ltim = timer + pritim)) # calculate in prison time
 	}
         (( col == ccol && row == crow )) && {
             update_score $((EATSCO[eatcnt]))
-            xyprint $col $row ${EATCHR[$eatcnt]}
+            xyprint $col $row "${EATCHR[$eatcnt]}"
             flush_screen
-            ((++eatcnt > 3)) && {
+            ((++eatcnt > 4)) && {
 	      state=BAD
 	      eatcnt=0
 	    }
             snore 1
-            xyprint $col $row $PMAN
+            xyprint $col $row "$PMAN"
             flush_screen
 	    crow=CPRISR
 	    ccol=CPRISC
-	    xyprint $ccol $crow ${CMAN[$BAD]} # move him to prison
+	    xyprint $ccol $crow "${CMAN[$BAD]}" # move him to prison
 	    cprisn=1 # mark him in prison
             ((ctim = timer + pritim)) # calculate in prison time
 	}
         (( col == fcol && row == frow )) && {
             update_score $((EATSCO[eatcnt]))
-            xyprint $col $row ${EATCHR[$eatcnt]}
+            xyprint $col $row "${EATCHR[$eatcnt]}"
             flush_screen
-            ((++eatcnt > 3)) && {
+            ((++eatcnt > 4)) && {
 	      state=BAD
 	      eatcnt=0
 	    }
             snore 1
-            xyprint $col $row $PMAN
+            xyprint $col $row "$PMAN"
             flush_screen
 	    frow=FPRISR
 	    fcol=FPRISC
-	    xyprint $fcol $frow ${FMAN[$BAD]} # move him to prison
+	    xyprint $fcol $frow "${FMAN[$BAD]}" # move him to prison
 	    fprisn=1 # mark him in prison
             ((ftim = timer + pritim)) # calculate in prison time
 	}
         (( col == ncol && row == nrow )) && {
             update_score $((EATSCO[eatcnt]))
-            xyprint $col $row ${EATCHR[$eatcnt]}
+            xyprint $col $row "${EATCHR[$eatcnt]}"
             flush_screen
-            ((++eatcnt > 3)) && {
+            ((++eatcnt > 4)) && {
 	      state=BAD
 	      eatcnt=0
 	    }
             snore 1
-            xyprint $col $row $PMAN
+            xyprint $col $row "$PMAN"
             flush_screen
 	    nrow=NPRISR
 	    ncol=NPRISC
-	    xyprint $ncol $nrow ${NMAN[$BAD]} # move him to prison
+	    xyprint $ncol $nrow "${NMAN[$BAD]}" # move him to prison
 	    nprisn=1 # mark him in prison
             ((ntim = timer + pritim)) # calculate in prison time
 	}
@@ -544,7 +566,7 @@ pacman_move() {
         ((col < 0)) && ((col = CMAR - 1))
         ((row > RMAR - 1)) && ((row = 0))
         ((row < 0)) && ((row = RMAR - 1))
-	xyprint $col $row $PMAN # display pacman at
+	xyprint $col $row "$PMAN" # display pacman at
 #
 #	  test if we did anything useful with this latest move
 #
@@ -568,9 +590,9 @@ pacman_move() {
             ((frubrd++)) # fruit this board
             ((fruon = timer + frutim)) # reset timer for fruit
 	    update_score ${FRUSCO[$board]} # increment score
-            ((frucnt <= 20)) && { # display eaten fruit
+            ((frucnt < 20)) && { # display eaten fruit
                 frutbl[$frucnt]=${FRUCHR[$board]}
-                xyprint ${FRUDSC[$frucnt]} ${FRUDSR[$frucnt]} ${FRUCHR[$board]}
+                xyprint ${FRUDSC[$frucnt]} ${FRUDSR[$frucnt]} "${FRUCHR[$board]}"
             }
 	}
         ((dotcnt > 0)) && colide # if dots remain, test for collision
@@ -620,7 +642,7 @@ wall() {
         ((waldir = pref[i]))
 	((mstate[walcol + walrow * CMAR] & waldir)) && break
     done
-    echo $waldir
+    ret=$waldir # result is returned in global variable, $(...) would be a subshell
 }
 
 decide() {
@@ -703,7 +725,7 @@ decide() {
             ((pref[i + prefxx * 4] == oppsit[decdir])) && {
 	        ((board < 2)) && continue # prevent opposite direction on first two boards
 	        ((board < 4 && dcycle > 1)) && continue # quarter of time on next two
-	        ((dcycle > 1)) && continue # half time on all others next
+	        ((dcycle > 2)) && continue # half time on all others
 	    }
 	    ((mstate[deccol + decrow * CMAR] & pref[i + prefxx * 4])) && {
 	        ((decdir = pref[i + prefxx * 4])) # this direction is legal
@@ -715,7 +737,7 @@ decide() {
             ((pref[i + prefxx * 4] == oppsit[decdir])) && {
 	        ((board < 2)) && continue # prevent opposite direction on first two boards
 	        ((board < 4 && dcycle > 1)) && continue # quarter of time on next two
-	        ((dcycle > 1)) && continue # half time on all others next
+	        ((dcycle > 2)) && continue # half time on all others
             }
 	    ((mstate[deccol + decrow * CMAR] & pref[i + prefxx * 4])) && {
 	        ((decdir = pref[i + prefxx * 4])) # this direction is legal
@@ -723,7 +745,7 @@ decide() {
 	    }
 	}
     fi
-    echo $decdir
+    ret=$decdir # result is returned in global variable, $(...) would lose dcycle
 }
 
 curly() {
@@ -743,7 +765,7 @@ curly() {
 	xyprint $CPRISC $CPRISR "$SPACE" # erase us from in prison
 	crow=RDOOR
 	ccol=CDOOR
-	xyprint $ccol $crow ${CMAN[$state]} # move him to prison door
+	xyprint $ccol $crow "${CMAN[$state]}" # move him to prison door
 	cprisn=0 # no longer in prison
 	cdir=HALT # no motion yet
     }
@@ -773,12 +795,12 @@ curly() {
 #	decide to determine direction to go.
 #
     elif ((mstate[ccol + crow * CMAR] & DECISN)); then
-        cdir=$(decide $ccol $crow $cdir)
+        decide $ccol $crow $cdir; cdir=ret
     fi
 #
 #	if we have run into a wall, find a new direction
 #
-    ((mstate[ccol + crow * CMAR] & cdir)) || cdir=$(wall $ccol $crow $cdir)
+    ((mstate[ccol + crow * CMAR] & cdir)) || { wall $ccol $crow $cdir; cdir=ret; }
 #
 #	if motion is prohibited this cycle, reset old direction and return
 #
@@ -794,11 +816,11 @@ curly() {
     ((cdir == RIGHT)) && ((ccol++))
     ((cdir == UP)) && ((crow--))
     ((cdir == DOWN)) && ((crow++))
-    ((ccol > CMAR)) && ((ccol = 0))
+    ((ccol > CMAR - 1)) && ((ccol = 0))
     ((ccol < 0)) && ((ccol = CMAR - 1))
-    ((crow > RMAR)) && ((crow = 0))
+    ((crow > RMAR - 1)) && ((crow = 0))
     ((crow < 0)) && ((crow = RMAR - 1))
-    xyprint $ccol $crow ${CMAN[$state]}
+    xyprint $ccol $crow "${CMAN[$state]}"
     colide # test for collision
 }
 
@@ -815,7 +837,7 @@ lefty() {
         xyprint $LPRISC $LPRISR "$SPACE" # erase us from in prison
         lrow=RDOOR
         lcol=CDOOR
-        xyprint $lcol $lrow ${LMAN[$state]} # move him to prison door
+        xyprint $lcol $lrow "${LMAN[$state]}" # move him to prison door
         lprisn=0 # no longer in prison
         ldir=HALT # no motion yet
     }
@@ -843,17 +865,17 @@ lefty() {
 #
     elif ((mstate[lcol + lrow * CMAR] & DECISN)); then
         if ((lrow == row || lcol == col)); then
-	    ldir=$(decide $lcol $lrow $ldir)
+	    decide $lcol $lrow $ldir; ldir=ret
 	elif ((board > 1 && board < 4 && move[cycle + 2 * 24] == 1)); then
-	    ldir=$(decide $lcol $lrow $ldir)
+	    decide $lcol $lrow $ldir; ldir=ret
 	elif ((board > 3 && move[cycle + 8 * 24] == 1)); then
-            ldir=$(decide $lcol $lrow $ldir)
+            decide $lcol $lrow $ldir; ldir=ret
         fi
     fi
 #
 #	if we have run into a wall, find a new direction
 #
-    ((mstate[lcol + lrow * CMAR] & ldir)) || ldir=$(wall $lcol $lrow $ldir)
+    ((mstate[lcol + lrow * CMAR] & ldir)) || { wall $lcol $lrow $ldir; ldir=ret; }
 #
 #	if motion is prohibited this cycle, reset old direction and return
 #
@@ -869,11 +891,11 @@ lefty() {
     ((ldir == RIGHT)) && ((lcol++))
     ((ldir == UP)) && ((lrow--))
     ((ldir == DOWN)) && ((lrow++))
-    ((lcol > CMAR)) && ((lcol = 0))
+    ((lcol > CMAR - 1)) && ((lcol = 0))
     ((lcol < 0)) && ((lcol = CMAR - 1))
-    ((lrow > RMAR)) && ((lrow = 0))
+    ((lrow > RMAR - 1)) && ((lrow = 0))
     ((lrow < 0)) && ((lrow = RMAR - 1))
-    xyprint $lcol $lrow ${LMAN[$state]}
+    xyprint $lcol $lrow "${LMAN[$state]}"
     colide # test for collision
 }
 
@@ -892,7 +914,7 @@ fluffy() {
         xyprint $FPRISC $FPRISR "$SPACE" # erase us from in prison
         frow=RDOOR
         fcol=CDOOR
-        xyprint $fcol $frow ${FMAN[$state]} # move him to prison door
+        xyprint $fcol $frow "${FMAN[$state]}" # move him to prison door
         fprisn=0 # no longer in prison
         fdir=HALT # no motion yet
     }
@@ -920,19 +942,19 @@ fluffy() {
 #
     elif ((mstate[fcol + frow * CMAR] & DECISN)); then
 	if ((fcol == col || frow == row)); then
-            fdir=$(decide $fcol $frow $fdir)
+            decide $fcol $frow $fdir; fdir=ret
         elif ((board < 2 && move[cycle + 24 * 2] == 1)); then
-            fdir=$(decide $fcol $frow $fdir)
+            decide $fcol $frow $fdir; fdir=ret
         elif ((board > 1 && board < 4 && move[cycle + 24 * 6] == 1)); then
-            fdir=$(decide $fcol $frow $fdir)
+            decide $fcol $frow $fdir; fdir=ret
         elif ((board > 3 && move[cycle + 24 * 8] == 1)); then
-            fdir=$(decide $fcol $frow $fdir)
+            decide $fcol $frow $fdir; fdir=ret
 	fi
     fi
 #
 #	if we have run into a wall, find a new direction
 #
-    ((mstate[fcol + frow * CMAR] & fdir)) || fdir=$(wall $fcol $frow $fdir)
+    ((mstate[fcol + frow * CMAR] & fdir)) || { wall $fcol $frow $fdir; fdir=ret; }
 #
 #	if motion is prohibited this cycle, reset old direction and return
 #
@@ -948,11 +970,11 @@ fluffy() {
     ((fdir == RIGHT)) && ((fcol++))
     ((fdir == UP)) && ((frow--))
     ((fdir == DOWN)) && ((frow++))
-    ((fcol > CMAR)) && ((fcol = 0))
+    ((fcol > CMAR - 1)) && ((fcol = 0))
     ((fcol < 0)) && ((fcol = CMAR - 1))
-    ((frow > RMAR)) && ((frow = 0))
+    ((frow > RMAR - 1)) && ((frow = 0))
     ((frow < 0)) && ((frow = RMAR - 1))
-    xyprint $fcol $frow ${FMAN[$state]}
+    xyprint $fcol $frow "${FMAN[$state]}"
     colide # test for collision
 }
 
@@ -971,7 +993,7 @@ nellie() {
         xyprint $NPRISC $NPRISR "$SPACE" # erase us from in prison
         nrow=RDOOR
         ncol=CDOOR
-        xyprint $ncol $nrow ${NMAN[$state]} # move him to prison door
+        xyprint $ncol $nrow "${NMAN[$state]}" # move him to prison door
         nprisn=0 # no longer in prison
         ndir=HALT # no motion yet
     }
@@ -999,19 +1021,19 @@ nellie() {
 #
     elif ((mstate[ncol + nrow * CMAR] & DECISN)); then
 	if ((ncol == col || nrow == row)); then
-            ndir=$(decide $ncol $nrow $ndir)
+            decide $ncol $nrow $ndir; ndir=ret
         elif ((board < 2 && move[cycle + 24 * 2] == 0)); then
-            ndir=$(decide $ncol $nrow $ndir)
+            decide $ncol $nrow $ndir; ndir=ret
         elif ((board > 1 && board < 4 && move[cycle + 24 * 5] == 1)); then
-            ndir=$(decide $ncol $nrow $ndir)
+            decide $ncol $nrow $ndir; ndir=ret
         elif ((board > 3 && move[cycle + 24 * 4] == 1)); then
-            ndir=$(decide $ncol $nrow $ndir)
+            decide $ncol $nrow $ndir; ndir=ret
 	fi
     fi
 #
 #	if we have run into a wall, find a new direction
 #
-    ((mstate[ncol + nrow * CMAR] & ndir)) || ndir=$(wall $ncol $nrow $ndir)
+    ((mstate[ncol + nrow * CMAR] & ndir)) || { wall $ncol $nrow $ndir; ndir=ret; }
 #
 #	if motion is prohibited this cycle, reset old direction and return
 #
@@ -1027,11 +1049,11 @@ nellie() {
     ((ndir == RIGHT)) && ((ncol++))
     ((ndir == UP)) && ((nrow--))
     ((ndir == DOWN)) && ((nrow++))
-    ((ncol > CMAR)) && ((ncol = 0))
+    ((ncol > CMAR - 1)) && ((ncol = 0))
     ((ncol < 0)) && ((ncol = CMAR - 1))
-    ((nrow > RMAR)) && ((nrow = 0))
+    ((nrow > RMAR - 1)) && ((nrow = 0))
     ((nrow < 0)) && ((nrow = RMAR - 1))
-    xyprint $ncol $nrow ${NMAN[$state]}
+    xyprint $ncol $nrow "${NMAN[$state]}"
     colide # test for collision
 }
 
@@ -1060,7 +1082,7 @@ do_cycle() {
     if ((fruit == 0)); then # if fruit not displayed
         ((fruon < timer && frubrd < 5)) && { # test if time to display
 	    fruit=1 # (limit 5 fruit per board)
-            xyprint $FRUCOL $FRUROW ${FRUCHR[$board]}
+            xyprint $FRUCOL $FRUROW "${FRUCHR[$board]}"
 	    ((fruoff = timer + frulth))
 	}
     else # if fruit displayed
@@ -1083,22 +1105,27 @@ do_cycle() {
         ((statim + blnktm <= timer)) && { # and timer has run out,
 	      state=BAD # set state to 'bad'.
 	      eatcnt=0 # clear monsters eaten count
-              xyprint $lcol $lrow ${LMAN[$BAD]} # redisplay monsters
-              xyprint $ccol $crow ${CMAN[$BAD]}
-              xyprint $fcol $frow ${FMAN[$BAD]}
-              xyprint $ncol $nrow ${NMAN[$BAD]}
+              xyprint $lcol $lrow "${LMAN[$BAD]}" # redisplay monsters
+              xyprint $ccol $crow "${CMAN[$BAD]}"
+              xyprint $fcol $frow "${FMAN[$BAD]}"
+              xyprint $ncol $nrow "${NMAN[$BAD]}"
 	}
     fi
     ((timer = timer + cyctim)) # increment elapsed cycle time
 }
 
-intro() {
-    local i delay=0.05
+draw_intro() {
     clear
     xyprint 35 8 "${LMAN[$BAD]} - LEFTY"
     xyprint 35 10 "${CMAN[$BAD]} - CURLY"
     xyprint 35 12 "${FMAN[$BAD]} - FLUFFY"
     xyprint 35 14 "${NMAN[$BAD]} - NELLIE"
+}
+
+intro() {
+    local i delay=0.05
+    in_intro=1
+    draw_intro
     flush_screen
     snore 2
     for ((i = 9; i < 60; i++)) {
@@ -1106,12 +1133,53 @@ intro() {
         flush_screen
         snore $delay
     }
+    in_intro=0
 }
 
-stty_g=$(stty -g) # let's save terminal state
-hide_cursor
-stty -echo
-intro
+# draws everything again (after ctrl-z and fg)
+redraw() {
+    local -i x y st=state i
+    ((in_intro)) && { draw_intro; return; }
+    draw_maze
+    for ((y = 0; y < RMAR; y++)) { # dots and energizers that are not eaten yet
+        for ((x = 0; x < CMAR; x++)) {
+            case "${maze[y]:x:1}" in
+                "$DOTCHR"|"$EGZCHR") redraw_location $x $y ;;
+            esac
+        }
+    }
+    redraw_location $FRUCOL $FRUROW
+    ((st == EATEN)) && st=BAD
+    xyprint $lcol $lrow "${LMAN[$st]}"
+    xyprint $ccol $crow "${CMAN[$st]}"
+    xyprint $fcol $frow "${FMAN[$st]}"
+    xyprint $ncol $nrow "${NMAN[$st]}"
+    xyprint $col $row "$PMAN"
+    update_score 0
+    update_pacmen
+    for i in ${!frutbl[@]}; do # captured fruit
+        xyprint ${FRUDSC[$i]} ${FRUDSR[$i]} "${frutbl[$i]}"
+    done
+}
+
+# ctrl-z: give the terminal back to the shell in a usable state, then stop
+on_suspend() {
+    flush_screen
+    echo -ne "${SUFFIX}\e[24;1H"
+    show_cursor
+    stty $stty_g
+    trap - TSTP
+    kill -TSTP $$
+}
+
+# fg: set the terminal up for the game again and redraw the screen
+on_resume() {
+    stty -echo
+    hide_cursor
+    redraw
+    flush_screen
+    trap on_suspend TSTP
+}
 
 at_exit() {
     xyprint $GAMEOVER_X $GAMEOVER_Y "Game over!"
@@ -1121,15 +1189,27 @@ at_exit() {
     echo
 }
 
+declare -i in_intro=0
+stty_g=$(stty -g) # let's save terminal state
+trap at_exit EXIT # before the intro, so ctrl-c there restores the terminal too
+trap on_suspend TSTP
+trap on_resume CONT
+hide_cursor
+stty -echo
+intro
+
 main() {
     local esc_ch=$'\x1b' a='' b='' key
     local -A dirmap=([A]=$UP [B]=$DOWN [C]=$RIGHT [D]=$LEFT)
-    trap at_exit EXIT
     restart_board
     while true; do
         while read -t 0.001 -s -n1 key ; do
             case "$a$b$key" in
                 "${esc_ch}["[ABCD]) newdir=${dirmap[$key]} ;;
+                *8) newdir=$UP ;; # keypad keys like in the original
+                *2) newdir=$DOWN ;;
+                *4) newdir=$LEFT ;;
+                *6) newdir=$RIGHT ;;
                 *${esc_ch}${esc_ch}) exit ;;            # exit on 2 escapes
                 *[qQ]) exit ;;               # regular key. If space was pressed $key is empty
             esac
