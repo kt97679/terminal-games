@@ -1,0 +1,484 @@
+== novice, original rules: 60 sessions, 269 games
+   sessions with a win: 0% (happy) | no win but real progress, fair deaths: 8% (engaged) | frustrated: 91%
+   games: won 0%, died 92%, gave up (nothing happening) 7%; a game lasts 7 min (median), 3-11 (quartiles)
+   deaths: bitten 119, jelly 48, genie 32, cold hand 14, tired 14, starved 10, a bad bundle 9, black hole 3; unseen causes 24%
+   deepest level per game: 0:52 1:72 2:54 3:38 4:23 5:13 6:5 7:6 8:6; got the ball in 1% of games
+   longest stretch with nothing happening: median 41 turns; stuck in a mosquito patch in 25% of games
+   energy per game: bitten -11.3, jelly -6.7, genie -4.7, cold hand -2.3, weight (-1) -1.9, kill -1.4, tired (-3) -1.0, black hole -0.6, bundle -0.1, wall broken -0.1, ladder up -0.0, other -0.0, bottle +0.3, food +1.7
+   genie called in 39% of games (0.7 times per game)
+
+== informed, original rules: 60 sessions, 271 games
+   sessions with a win: 3% (happy) | no win but real progress, fair deaths: 25% (engaged) | frustrated: 71%
+   games: won 0%, died 97%, gave up (nothing happening) 2%; a game lasts 8 min (median), 5-14 (quartiles)
+   deaths: jelly 76, genie 50, bitten 48, tired 28, starved 22, cold hand 16, a bad bundle 14, black hole 9; unseen causes 34%
+   deepest level per game: 0:17 1:31 2:43 3:53 4:29 5:35 6:26 7:10 8:27; got the ball in 7% of games
+   longest stretch with nothing happening: median 36 turns; stuck in a mosquito patch in 0% of games
+   energy per game: jelly -10.6, genie -8.3, cold hand -4.8, bitten -4.4, kill -2.4, weight (-1) -1.8, black hole -1.4, tired (-3) -1.3, wall broken -0.5, bundle -0.4, ladder up -0.2, bottle +1.3, food +6.0
+   genie called in 58% of games (1.1 times per game)
+   time played until the first win (sessions that won): median 1.4 h
+
+== expert, original rules: 60 sessions, 259 games
+   sessions with a win: 18% (happy) | no win but real progress, fair deaths: 26% (engaged) | frustrated: 55%
+   games: won 4%, died 92%, gave up (nothing happening) 3%; a game lasts 8 min (median), 5-14 (quartiles)
+   deaths: genie 84, jelly 54, starved 35, cold hand 23, black hole 18, bitten 17, a bad bundle 8, tired 1; unseen causes 32%
+   deepest level per game: 0:6 1:23 2:33 3:45 4:28 5:26 6:28 7:16 8:54; got the ball in 14% of games
+   longest stretch with nothing happening: median 29 turns; stuck in a mosquito patch in 0% of games
+   energy per game: genie -12.0, jelly -10.5, cold hand -5.1, kill -3.0, black hole -2.9, weight (-1) -1.7, bitten -1.4, bundle -0.8, wall broken -0.6, ladder up -0.5, tired (-3) -0.0, other -0.0, bottle +1.7, food +8.3
+   genie called in 73% of games (1.5 times per game)
+   time played until the first win (sessions that won): median 0.5 h
+
+== informed, energy: 60 sessions, 284 games
+   sessions with a win: 5% (happy) | no win but real progress, fair deaths: 31% (engaged) | frustrated: 63%
+   games: won 1%, died 86%, gave up (nothing happening) 11%; a game lasts 13 min (median), 8-20 (quartiles)
+   deaths: bitten 62, tired 55, jelly 42, genie 41, starved 18, black hole 16, a bad bundle 8, cold hand 5; unseen causes 19%
+   deepest level per game: 0:13 1:27 2:29 3:32 4:28 5:31 6:45 7:26 8:53; got the ball in 13% of games
+   longest stretch with nothing happening: median 47 turns; stuck in a mosquito patch in 0% of games
+   energy per game: jelly -13.7, genie -11.2, bitten -8.9, cold hand -5.6, tired (-3) -4.8, kill -4.6, black hole -2.2, weight (-1) -2.2, bundle -0.7, wall broken -0.6, ladder up -0.4, other -0.0, bottle +0.7, food +3.2
+   genie called in 64% of games (1.5 times per game)
+   time played until the first win (sessions that won): median 1.0 h
+
+== informed, food: 60 sessions, 271 games
+   sessions with a win: 0% (happy) | no win but real progress, fair deaths: 20% (engaged) | frustrated: 80%
+   games: won 0%, died 77%, gave up (nothing happening) 22%; a game lasts 17 min (median), 8-25 (quartiles)
+   deaths: bitten 54, genie 45, tired 40, jelly 37, starved 12, black hole 11, cold hand 7, a bad bundle 4; unseen causes 20%
+   deepest level per game: 0:14 1:39 2:35 3:49 4:31 5:29 6:17 7:22 8:35; got the ball in 7% of games
+   longest stretch with nothing happening: median 90 turns; stuck in a mosquito patch in 0% of games
+   energy per game: jelly -12.6, genie -9.1, tired (-3) -6.3, bitten -6.1, cold hand -4.7, kill -3.1, weight (-1) -3.0, black hole -1.6, wall broken -0.5, ladder up -0.1, bundle -0.1, other -0.0, bottle +0.7, food +23.9
+   genie called in 60% of games (1.2 times per game)
+
+== informed, jelly: 60 sessions, 294 games
+   sessions with a win: 1% (happy) | no win but real progress, fair deaths: 36% (engaged) | frustrated: 61%
+   games: won 0%, died 94%, gave up (nothing happening) 5%; a game lasts 12 min (median), 7-18 (quartiles)
+   deaths: genie 66, jelly 55, bitten 54, tired 32, starved 29, black hole 19, cold hand 15, a bad bundle 7; unseen causes 25%
+   deepest level per game: 0:15 1:26 2:29 3:51 4:35 5:38 6:29 7:22 8:49; got the ball in 12% of games
+   longest stretch with nothing happening: median 40 turns; stuck in a mosquito patch in 0% of games
+   energy per game: genie -10.8, jelly -5.4, cold hand -5.4, bitten -4.9, kill -3.4, weight (-1) -2.3, black hole -2.0, tired (-3) -1.6, wall broken -0.8, ladder up -0.4, bundle +0.2, bottle +1.3, food +7.1
+   genie called in 67% of games (1.4 times per game)
+   time played until the first win (sessions that won): median 0.4 h
+
+== informed, lantern: 60 sessions, 267 games
+   sessions with a win: 15% (happy) | no win but real progress, fair deaths: 35% (engaged) | frustrated: 50%
+   games: won 3%, died 89%, gave up (nothing happening) 7%; a game lasts 9 min (median), 6-14 (quartiles)
+   deaths: genie 63, jelly 49, tired 30, black hole 26, starved 25, bitten 22, cold hand 19, a bad bundle 5; unseen causes 28%
+   deepest level per game: 0:7 1:15 2:21 3:33 4:26 5:30 6:29 7:28 8:78; got the ball in 22% of games
+   longest stretch with nothing happening: median 37 turns; stuck in a mosquito patch in 0% of games
+   energy per game: jelly -9.4, genie -8.9, cold hand -4.8, kill -2.8, bitten -2.7, black hole -2.5, weight (-1) -2.2, tired (-3) -2.0, ladder up -1.1, wall broken -0.7, bundle +0.1, bottle +1.7, food +8.3
+   genie called in 62% of games (1.2 times per game)
+   time played until the first win (sessions that won): median 0.6 h
+
+== informed, noweight: 60 sessions, 270 games
+   sessions with a win: 3% (happy) | no win but real progress, fair deaths: 23% (engaged) | frustrated: 73%
+   games: won 0%, died 92%, gave up (nothing happening) 7%; a game lasts 9 min (median), 5-15 (quartiles)
+   deaths: jelly 68, bitten 49, genie 47, tired 26, starved 24, cold hand 14, a bad bundle 14, black hole 7; unseen causes 32%
+   deepest level per game: 0:22 1:28 2:45 3:43 4:30 5:35 6:27 7:14 8:26; got the ball in 6% of games
+   longest stretch with nothing happening: median 37 turns; stuck in a mosquito patch in 0% of games
+   energy per game: jelly -10.8, genie -8.1, cold hand -4.8, bitten -4.6, kill -2.4, black hole -1.3, tired (-3) -1.2, wall broken -0.4, bundle -0.3, ladder up -0.3, bottle +1.0, food +5.5
+   genie called in 58% of games (1.0 times per game)
+   time played until the first win (sessions that won): median 1.7 h
+
+== informed, fightmark: 60 sessions, 272 games
+   sessions with a win: 3% (happy) | no win but real progress, fair deaths: 25% (engaged) | frustrated: 71%
+   games: won 0%, died 96%, gave up (nothing happening) 2%; a game lasts 9 min (median), 6-15 (quartiles)
+   deaths: jelly 85, genie 62, tired 31, starved 22, bitten 18, cold hand 18, a bad bundle 15, black hole 11; unseen causes 39%
+   deepest level per game: 0:10 1:24 2:45 3:51 4:27 5:44 6:28 7:12 8:31; got the ball in 8% of games
+   longest stretch with nothing happening: median 37 turns; stuck in a mosquito patch in 0% of games
+   energy per game: jelly -11.4, genie -9.8, cold hand -5.2, kill -2.8, weight (-1) -1.7, black hole -1.7, tired (-3) -1.6, bitten -1.4, wall broken -0.6, ladder up -0.3, bundle -0.3, bottle +1.5, food +6.8
+   genie called in 68% of games (1.2 times per game)
+   time played until the first win (sessions that won): median 1.4 h
+
+== informed, pick: 60 sessions, 277 games
+   sessions with a win: 5% (happy) | no win but real progress, fair deaths: 26% (engaged) | frustrated: 68%
+   games: won 1%, died 95%, gave up (nothing happening) 3%; a game lasts 9 min (median), 5-15 (quartiles)
+   deaths: jelly 66, bitten 56, tired 40, black hole 39, cold hand 21, starved 16, genie 15, a bad bundle 12; unseen causes 32%
+   deepest level per game: 0:13 1:21 2:37 3:33 4:38 5:34 6:22 7:22 8:57; got the ball in 16% of games
+   longest stretch with nothing happening: median 34 turns; stuck in a mosquito patch in 0% of games
+   energy per game: jelly -11.2, cold hand -5.2, bitten -4.8, black hole -4.5, tired (-3) -2.8, weight (-1) -2.3, wall broken -2.3, kill -1.0, genie -0.8, bundle -0.1, other -0.0, bottle +1.4, food +5.8
+   genie called in 7% of games (0.1 times per game)
+   time played until the first win (sessions that won): median 0.8 h
+
+== informed, hands: 60 sessions, 280 games
+   sessions with a win: 1% (happy) | no win but real progress, fair deaths: 28% (engaged) | frustrated: 70%
+   games: won 0%, died 96%, gave up (nothing happening) 3%; a game lasts 9 min (median), 5-15 (quartiles)
+   deaths: jelly 74, genie 61, bitten 57, tired 36, starved 18, a bad bundle 13, black hole 11; unseen causes 27%
+   deepest level per game: 0:16 1:33 2:46 3:43 4:33 5:32 6:23 7:21 8:33; got the ball in 6% of games
+   longest stretch with nothing happening: median 38 turns; stuck in a mosquito patch in 0% of games
+   energy per game: jelly -11.5, genie -9.1, bitten -5.2, kill -3.0, weight (-1) -1.9, tired (-3) -1.8, black hole -1.7, cold hand -0.8, wall broken -0.5, bundle -0.3, ladder up -0.1, other -0.0, bottle +0.9, food +5.8
+   genie called in 60% of games (1.2 times per game)
+   time played until the first win (sessions that won): median 0.8 h
+
+== informed, genie: 60 sessions, 276 games
+   sessions with a win: 1% (happy) | no win but real progress, fair deaths: 31% (engaged) | frustrated: 66%
+   games: won 0%, died 97%, gave up (nothing happening) 2%; a game lasts 9 min (median), 5-13 (quartiles)
+   deaths: genie 67, jelly 60, bitten 48, tired 27, starved 24, cold hand 19, black hole 12, a bad bundle 11; unseen causes 29%
+   deepest level per game: 0:17 1:28 2:40 3:50 4:33 5:32 6:27 7:15 8:34; got the ball in 7% of games
+   longest stretch with nothing happening: median 35 turns; stuck in a mosquito patch in 0% of games
+   energy per game: jelly -9.9, genie -9.4, cold hand -4.7, bitten -4.3, kill -2.4, weight (-1) -1.8, black hole -1.6, tired (-3) -1.4, wall broken -0.6, bundle -0.3, ladder up -0.1, bottle +1.7, food +6.1
+   genie called in 58% of games (1.1 times per game)
+   time played until the first win (sessions that won): median 0.4 h
+
+== informed, rest: 60 sessions, 260 games
+   sessions with a win: 6% (happy) | no win but real progress, fair deaths: 18% (engaged) | frustrated: 75%
+   games: won 1%, died 95%, gave up (nothing happening) 2%; a game lasts 8 min (median), 5-15 (quartiles)
+   deaths: jelly 77, genie 51, bitten 45, starved 24, cold hand 20, a bad bundle 17, black hole 10, tired 5; unseen causes 38%
+   deepest level per game: 0:16 1:28 2:43 3:49 4:28 5:29 6:28 7:9 8:30; got the ball in 8% of games
+   longest stretch with nothing happening: median 37 turns; stuck in a mosquito patch in 0% of games
+   energy per game: jelly -11.1, genie -8.5, cold hand -5.0, bitten -4.2, kill -2.4, weight (-1) -1.8, black hole -1.5, wall broken -0.6, bundle -0.4, ladder up -0.2, tired (-3) -0.1, bottle +1.2, food +5.9
+   genie called in 59% of games (1.1 times per game)
+   time played until the first win (sessions that won): median 0.8 h
+
+done
+== novice, original rules: 50 sessions, 231 games
+   sessions with a win: 0% (happy) | no win but real progress, fair deaths: 16% (engaged) | frustrated: 84%
+   games: won 0%, died 97%, gave up (nothing happening) 2%; a game lasts 7 min (median), 3-12 (quartiles)
+   deaths: bitten 99, jelly 42, genie 38, tired 16, starved 14, cold hand 10, a bad bundle 3, black hole 3; unseen causes 23%
+   deepest level per game: 0:33 1:59 2:33 3:39 4:29 5:15 6:8 7:8 8:7; got the ball in 1% of games
+   longest stretch with nothing happening: median 43 turns; stuck in a mosquito patch in 27% of games
+   energy per game: bitten -10.6, jelly -6.9, genie -6.2, cold hand -2.7, weight (-1) -1.9, kill -1.8, tired (-3) -1.2, black hole -0.5, wall broken -0.2, bundle -0.2, ladder up -0.1, bottle +0.6, food +2.3
+   genie called in 48% of games (0.8 times per game)
+
+== informed, original rules: 50 sessions, 233 games
+   sessions with a win: 2% (happy) | no win but real progress, fair deaths: 30% (engaged) | frustrated: 68%
+   games: won 0%, died 99%, gave up (nothing happening) 0%; a game lasts 8 min (median), 4-12 (quartiles)
+   deaths: jelly 57, genie 53, bitten 43, tired 23, starved 23, cold hand 12, a bad bundle 11, black hole 9; unseen causes 29%
+   deepest level per game: 0:11 1:26 2:39 3:43 4:31 5:18 6:25 7:14 8:26; got the ball in 5% of games
+   longest stretch with nothing happening: median 33 turns; stuck in a mosquito patch in 0% of games
+   energy per game: jelly -10.3, genie -9.2, cold hand -4.6, bitten -4.3, kill -2.9, black hole -1.6, weight (-1) -1.6, tired (-3) -1.4, wall broken -0.6, bundle -0.4, ladder up -0.2, bottle +0.9, food +6.8
+   genie called in 65% of games (1.2 times per game)
+   time played until the first win (sessions that won): median 0.9 h
+
+== expert, original rules: 50 sessions, 223 games
+   sessions with a win: 14% (happy) | no win but real progress, fair deaths: 28% (engaged) | frustrated: 58%
+   games: won 3%, died 94%, gave up (nothing happening) 2%; a game lasts 8 min (median), 5-14 (quartiles)
+   deaths: genie 74, jelly 46, starved 29, cold hand 22, black hole 16, bitten 15, a bad bundle 8; unseen causes 32%
+   deepest level per game: 0:6 1:20 2:25 3:38 4:27 5:23 6:23 7:13 8:48; got the ball in 14% of games
+   longest stretch with nothing happening: median 28 turns; stuck in a mosquito patch in 0% of games
+   energy per game: genie -12.2, jelly -10.6, cold hand -5.2, kill -3.0, black hole -2.9, weight (-1) -1.8, bitten -1.4, bundle -0.8, wall broken -0.5, ladder up -0.5, tired (-3) -0.0, other -0.0, bottle +1.6, food +8.3
+   genie called in 74% of games (1.5 times per game)
+   time played until the first win (sessions that won): median 0.7 h
+
+== informed, energy+food+jelly+lantern+noweight+fightmark+pick+hands+genie+rest: 50 sessions, 62 games
+   sessions with a win: 100% (happy) | no win but real progress, fair deaths: 0% (engaged) | frustrated: 0%
+   games: won 80%, died 16%, gave up (nothing happening) 3%; a game lasts 13 min (median), 10-15 (quartiles)
+   deaths: starved 5, genie 3, black hole 1, jelly 1; unseen causes 10%
+   deepest level per game: 1:1 2:1 3:1 4:1 5:1 6:2 7:1 8:54; got the ball in 83% of games
+   longest stretch with nothing happening: median 37 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -23.2, wall broken -10.8, genie -5.2, jelly -2.8, kill -1.4, bundle -0.7, cold hand -0.3, bitten -0.2, tired (-3) -0.1, bottle +0.3, food +19.3
+   genie called in 20% of games (0.7 times per game)
+   time played until the first win (sessions that won): median 0.2 h
+
+== informed, food+jelly+lantern+noweight+fightmark+pick+hands+genie+rest: 50 sessions, 73 games
+   sessions with a win: 100% (happy) | no win but real progress, fair deaths: 0% (engaged) | frustrated: 0%
+   games: won 68%, died 24%, gave up (nothing happening) 6%; a game lasts 12 min (median), 11-16 (quartiles)
+   deaths: genie 9, black hole 4, starved 3, bitten 1, a bad bundle 1; unseen causes 0%
+   deepest level per game: 1:1 2:2 3:1 4:2 5:1 6:3 7:2 8:61; got the ball in 79% of games
+   longest stretch with nothing happening: median 36 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -21.3, wall broken -10.7, genie -5.3, jelly -2.0, kill -1.4, tired (-3) -0.4, bitten -0.4, bundle -0.4, cold hand -0.2, bottle +0.5, food +34.7
+   genie called in 17% of games (0.6 times per game)
+   time played until the first win (sessions that won): median 0.2 h
+
+== informed, energy+jelly+lantern+noweight+fightmark+pick+hands+genie+rest: 50 sessions, 71 games
+   sessions with a win: 100% (happy) | no win but real progress, fair deaths: 0% (engaged) | frustrated: 0%
+   games: won 70%, died 23%, gave up (nothing happening) 5%; a game lasts 13 min (median), 10-16 (quartiles)
+   deaths: black hole 5, genie 4, jelly 3, starved 3, tired 2; unseen causes 17%
+   deepest level per game: 1:2 2:3 3:1 4:1 5:3 6:2 7:2 8:57; got the ball in 80% of games
+   longest stretch with nothing happening: median 34 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -21.9, wall broken -9.5, genie -4.2, jelly -4.0, kill -1.6, bitten -1.2, cold hand -0.4, tired (-3) -0.3, bundle -0.2, bottle +0.6, food +8.4
+   genie called in 23% of games (0.6 times per game)
+   time played until the first win (sessions that won): median 0.3 h
+
+== informed, energy+food+lantern+noweight+fightmark+pick+hands+genie+rest: 50 sessions, 67 games
+   sessions with a win: 100% (happy) | no win but real progress, fair deaths: 0% (engaged) | frustrated: 0%
+   games: won 74%, died 22%, gave up (nothing happening) 2%; a game lasts 12 min (median), 10-15 (quartiles)
+   deaths: genie 5, starved 4, black hole 3, tired 2, bitten 1; unseen causes 0%
+   deepest level per game: 0:2 2:2 3:1 4:1 5:3 6:2 7:1 8:55; got the ball in 79% of games
+   longest stretch with nothing happening: median 36 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -21.0, jelly -11.0, wall broken -9.2, genie -7.4, bitten -2.0, kill -1.3, bundle -0.2, cold hand -0.2, tired (-3) -0.1, bottle +0.3, food +23.3
+   genie called in 22% of games (0.9 times per game)
+   time played until the first win (sessions that won): median 0.2 h
+
+== informed, energy+food+jelly+noweight+fightmark+pick+hands+genie+rest: 50 sessions, 72 games
+   sessions with a win: 100% (happy) | no win but real progress, fair deaths: 0% (engaged) | frustrated: 0%
+   games: won 69%, died 19%, gave up (nothing happening) 11%; a game lasts 18 min (median), 14-22 (quartiles)
+   deaths: bitten 5, black hole 4, genie 3, jelly 1, starved 1; unseen causes 7%
+   deepest level per game: 0:2 1:1 2:1 3:1 4:1 5:4 6:1 7:2 8:59; got the ball in 77% of games
+   longest stretch with nothing happening: median 43 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -22.3, wall broken -8.1, bitten -4.5, genie -3.9, kill -3.0, jelly -2.8, cold hand -1.0, bundle -1.0, tired (-3) -0.2, bottle +0.3, food +18.9
+   genie called in 16% of games (0.5 times per game)
+   time played until the first win (sessions that won): median 0.3 h
+
+== informed, energy+food+jelly+lantern+fightmark+pick+hands+genie+rest: 50 sessions, 66 games
+   sessions with a win: 100% (happy) | no win but real progress, fair deaths: 0% (engaged) | frustrated: 0%
+   games: won 75%, died 21%, gave up (nothing happening) 3%; a game lasts 13 min (median), 10-15 (quartiles)
+   deaths: genie 5, jelly 3, starved 3, black hole 3; unseen causes 21%
+   deepest level per game: 1:1 2:1 3:1 4:1 5:1 6:3 7:1 8:57; got the ball in 83% of games
+   longest stretch with nothing happening: median 36 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -22.5, wall broken -10.2, genie -5.4, jelly -3.1, weight (-1) -2.6, kill -2.4, bundle -1.0, cold hand -0.3, tired (-3) -0.3, bitten -0.2, other -0.1, bottle +0.3, food +20.9
+   genie called in 21% of games (0.7 times per game)
+   time played until the first win (sessions that won): median 0.2 h
+
+== informed, energy+food+jelly+lantern+noweight+pick+hands+genie+rest: 50 sessions, 64 games
+   sessions with a win: 100% (happy) | no win but real progress, fair deaths: 0% (engaged) | frustrated: 0%
+   games: won 78%, died 18%, gave up (nothing happening) 3%; a game lasts 13 min (median), 11-15 (quartiles)
+   deaths: starved 6, black hole 2, genie 2, jelly 1, bitten 1; unseen causes 8%
+   deepest level per game: 1:1 2:1 3:1 4:2 5:1 6:2 7:2 8:54; got the ball in 81% of games
+   longest stretch with nothing happening: median 36 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -23.1, wall broken -10.8, genie -5.2, jelly -2.8, bitten -1.8, kill -1.6, cold hand -0.4, bundle -0.2, tired (-3) -0.1, bottle +0.3, food +17.9
+   genie called in 20% of games (0.7 times per game)
+   time played until the first win (sessions that won): median 0.2 h
+
+== informed, energy+food+jelly+lantern+noweight+fightmark+hands+genie+rest: 50 sessions, 89 games
+   sessions with a win: 98% (happy) | no win but real progress, fair deaths: 0% (engaged) | frustrated: 2%
+   games: won 55%, died 21%, gave up (nothing happening) 23%; a game lasts 18 min (median), 12-23 (quartiles)
+   deaths: genie 11, jelly 3, tired 2, bitten 2, cold hand 1; unseen causes 21%
+   deepest level per game: 1:3 2:3 3:1 4:1 5:3 6:2 7:4 8:72; got the ball in 80% of games
+   longest stretch with nothing happening: median 51 turns; stuck in a mosquito patch in 1% of games
+   energy per game: genie -20.5, kill -9.7, ladder up -7.0, black hole -6.6, jelly -4.8, wall broken -3.0, bitten -2.6, cold hand -1.0, bundle -0.4, tired (-3) -0.1, bottle +0.2, food +26.7
+   genie called in 70% of games (2.8 times per game)
+   time played until the first win (sessions that won): median 0.4 h
+
+== informed, energy+food+jelly+lantern+noweight+fightmark+pick+genie+rest: 50 sessions, 62 games
+   sessions with a win: 100% (happy) | no win but real progress, fair deaths: 0% (engaged) | frustrated: 0%
+   games: won 80%, died 16%, gave up (nothing happening) 3%; a game lasts 13 min (median), 10-15 (quartiles)
+   deaths: genie 6, starved 2, bitten 1, jelly 1; unseen causes 10%
+   deepest level per game: 1:1 2:2 5:2 6:4 7:1 8:52; got the ball in 80% of games
+   longest stretch with nothing happening: median 37 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -22.1, wall broken -10.0, cold hand -7.2, genie -5.1, jelly -3.0, kill -1.2, bitten -1.0, bundle -0.6, tired (-3) -0.2, food +22.9
+   genie called in 20% of games (0.7 times per game)
+   time played until the first win (sessions that won): median 0.2 h
+
+== informed, energy+food+jelly+lantern+noweight+fightmark+pick+hands+rest: 50 sessions, 67 games
+   sessions with a win: 100% (happy) | no win but real progress, fair deaths: 0% (engaged) | frustrated: 0%
+   games: won 74%, died 19%, gave up (nothing happening) 5%; a game lasts 13 min (median), 11-16 (quartiles)
+   deaths: genie 6, starved 3, black hole 1, bitten 1, tired 1, jelly 1; unseen causes 7%
+   deepest level per game: 1:2 2:1 3:1 5:2 6:2 7:1 8:58; got the ball in 79% of games
+   longest stretch with nothing happening: median 36 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -21.8, genie -6.5, wall broken -5.9, jelly -3.1, kill -2.9, bundle -0.7, cold hand -0.4, ladder up -0.4, bitten -0.3, tired (-3) -0.2, food +15.4
+   genie called in 20% of games (0.9 times per game)
+   time played until the first win (sessions that won): median 0.2 h
+
+== informed, energy+food+jelly+lantern+noweight+fightmark+pick+hands+genie: 50 sessions, 78 games
+   sessions with a win: 100% (happy) | no win but real progress, fair deaths: 0% (engaged) | frustrated: 0%
+   games: won 64%, died 32%, gave up (nothing happening) 3%; a game lasts 13 min (median), 10-15 (quartiles)
+   deaths: tired 13, starved 6, genie 3, black hole 2, jelly 1; unseen causes 4%
+   deepest level per game: 1:1 2:1 3:2 4:1 5:3 6:2 7:2 8:66; got the ball in 82% of games
+   longest stretch with nothing happening: median 36 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -25.7, tired (-3) -17.1, wall broken -12.2, genie -5.0, jelly -3.1, kill -1.5, bundle -0.5, cold hand -0.3, bitten -0.2, bottle +0.5, food +31.8
+   genie called in 20% of games (0.7 times per game)
+   time played until the first win (sessions that won): median 0.3 h
+
+done
+== informed, pick+rest: 50 sessions, 218 games
+   sessions with a win: 22% (happy) | no win but real progress, fair deaths: 20% (engaged) | frustrated: 58%
+   games: won 5%, died 92%, gave up (nothing happening) 2%; a game lasts 10 min (median), 7-14 (quartiles)
+   deaths: jelly 51, black hole 44, bitten 36, cold hand 18, genie 17, starved 15, tired 12, a bad bundle 9; unseen causes 34%
+   deepest level per game: 0:7 1:19 2:21 3:24 4:21 5:20 6:13 7:21 8:72; got the ball in 24% of games
+   longest stretch with nothing happening: median 33 turns; stuck in a mosquito patch in 0% of games
+   energy per game: jelly -10.7, black hole -6.7, cold hand -5.6, bitten -4.6, wall broken -3.3, weight (-1) -2.3, genie -1.3, kill -0.9, bundle -0.4, tired (-3) -0.2, ladder up -0.0, bottle +1.7, food +6.7
+   genie called in 11% of games (0.2 times per game)
+   time played until the first win (sessions that won): median 0.7 h
+
+== informed, pick+rest+energy: 50 sessions, 163 games
+   sessions with a win: 76% (happy) | no win but real progress, fair deaths: 4% (engaged) | frustrated: 20%
+   games: won 23%, died 73%, gave up (nothing happening) 3%; a game lasts 14 min (median), 9-18 (quartiles)
+   deaths: bitten 41, black hole 34, genie 19, jelly 14, tired 5, cold hand 3, a bad bundle 3; unseen causes 14%
+   deepest level per game: 0:6 1:8 2:12 3:6 4:10 5:13 6:11 7:11 8:86; got the ball in 47% of games
+   longest stretch with nothing happening: median 38 turns; stuck in a mosquito patch in 0% of games
+   energy per game: jelly -14.2, black hole -12.1, bitten -9.9, cold hand -6.6, wall broken -4.0, genie -3.1, weight (-1) -2.5, kill -1.4, bundle -0.5, tired (-3) -0.3, ladder up -0.0, bottle +1.0, food +4.4
+   genie called in 16% of games (0.4 times per game)
+   time played until the first win (sessions that won): median 0.7 h
+
+== informed, pick+rest+energy+lantern: 50 sessions, 106 games
+   sessions with a win: 96% (happy) | no win but real progress, fair deaths: 2% (engaged) | frustrated: 2%
+   games: won 45%, died 51%, gave up (nothing happening) 2%; a game lasts 11 min (median), 8-14 (quartiles)
+   deaths: black hole 21, genie 12, jelly 9, bitten 7, starved 2, tired 2, a bad bundle 1, cold hand 1; unseen causes 18%
+   deepest level per game: 1:5 2:2 3:3 4:3 5:4 6:4 7:5 8:80; got the ball in 72% of games
+   longest stretch with nothing happening: median 31 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -18.2, jelly -11.9, cold hand -6.1, wall broken -4.1, genie -3.8, bitten -3.1, weight (-1) -2.7, kill -1.8, tired (-3) -0.3, bundle +0.8, bottle +1.1, food +5.9
+   genie called in 15% of games (0.5 times per game)
+   time played until the first win (sessions that won): median 0.3 h
+
+== informed, pick+rest+energy+food: 50 sessions, 91 games
+   sessions with a win: 96% (happy) | no win but real progress, fair deaths: 0% (engaged) | frustrated: 4%
+   games: won 52%, died 43%, gave up (nothing happening) 3%; a game lasts 15 min (median), 10-20 (quartiles)
+   deaths: bitten 25, genie 8, jelly 5, black hole 2; unseen causes 12%
+   deepest level per game: 0:6 1:3 2:6 3:3 4:3 5:7 6:4 7:1 8:58; got the ball in 57% of games
+   longest stretch with nothing happening: median 35 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -16.8, jelly -13.0, bitten -12.7, cold hand -6.9, wall broken -3.3, genie -3.2, weight (-1) -2.8, kill -1.5, tired (-3) -0.6, bundle +0.1, bottle +0.7, food +22.3
+   genie called in 12% of games (0.5 times per game)
+   time played until the first win (sessions that won): median 0.3 h
+
+== informed, pick+rest+energy+jelly: 50 sessions, 121 games
+   sessions with a win: 96% (happy) | no win but real progress, fair deaths: 0% (engaged) | frustrated: 4%
+   games: won 39%, died 54%, gave up (nothing happening) 5%; a game lasts 15 min (median), 11-20 (quartiles)
+   deaths: bitten 28, black hole 13, genie 11, jelly 5, starved 3, cold hand 3, tired 2, a bad bundle 1; unseen causes 12%
+   deepest level per game: 0:6 1:5 2:8 3:6 4:8 5:5 6:6 7:6 8:71; got the ball in 54% of games
+   longest stretch with nothing happening: median 39 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -15.1, bitten -10.3, cold hand -7.3, wall broken -5.2, jelly -4.7, genie -4.1, weight (-1) -2.7, kill -2.3, tired (-3) -0.3, ladder up -0.1, bundle +0.5, bottle +1.3, food +6.1
+   genie called in 18% of games (0.7 times per game)
+   time played until the first win (sessions that won): median 0.6 h
+
+== informed, pick+rest+energy+lantern+jelly: 50 sessions, 84 games
+   sessions with a win: 98% (happy) | no win but real progress, fair deaths: 0% (engaged) | frustrated: 2%
+   games: won 58%, died 39%, gave up (nothing happening) 2%; a game lasts 11 min (median), 9-15 (quartiles)
+   deaths: genie 16, black hole 7, bitten 3, tired 3, starved 2, cold hand 2; unseen causes 6%
+   deepest level per game: 1:2 2:3 3:2 4:2 5:5 6:2 7:1 8:67; got the ball in 73% of games
+   longest stretch with nothing happening: median 32 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -19.3, genie -6.4, cold hand -5.6, wall broken -5.3, bitten -3.3, kill -3.2, jelly -2.7, weight (-1) -2.5, tired (-3) -0.5, ladder up -0.1, bundle +0.4, bottle +1.2, food +7.7
+   genie called in 23% of games (0.9 times per game)
+   time played until the first win (sessions that won): median 0.3 h
+
+== informed, pick+rest+energy+food+jelly: 50 sessions, 102 games
+   sessions with a win: 98% (happy) | no win but real progress, fair deaths: 0% (engaged) | frustrated: 2%
+   games: won 48%, died 45%, gave up (nothing happening) 6%; a game lasts 16 min (median), 12-23 (quartiles)
+   deaths: bitten 24, genie 11, jelly 4, black hole 4, tired 2, cold hand 1; unseen causes 10%
+   deepest level per game: 0:5 1:5 2:3 3:4 4:6 5:5 6:6 7:6 8:62; got the ball in 54% of games
+   longest stretch with nothing happening: median 44 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -16.2, bitten -11.8, cold hand -6.9, wall broken -5.1, jelly -5.0, genie -4.8, weight (-1) -2.5, kill -2.4, tired (-3) -0.4, ladder up -0.1, other -0.0, bundle +0.0, bottle +0.6, food +16.9
+   genie called in 16% of games (0.7 times per game)
+   time played until the first win (sessions that won): median 0.5 h
+
+== informed, pick+rest+energy+food+lantern: 50 sessions, 67 games
+   sessions with a win: 100% (happy) | no win but real progress, fair deaths: 0% (engaged) | frustrated: 0%
+   games: won 74%, died 25%, gave up (nothing happening) 0%; a game lasts 11 min (median), 9-14 (quartiles)
+   deaths: genie 8, jelly 3, bitten 2, starved 2, black hole 1, tired 1; unseen causes 17%
+   deepest level per game: 0:1 2:5 5:3 6:3 7:3 8:52; got the ball in 77% of games
+   longest stretch with nothing happening: median 32 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -21.1, jelly -10.2, genie -6.3, cold hand -5.6, wall broken -4.4, bitten -2.7, weight (-1) -2.6, kill -1.7, bundle -0.5, tired (-3) -0.4, food +21.7
+   genie called in 16% of games (0.8 times per game)
+   time played until the first win (sessions that won): median 0.2 h
+
+done
+== novice, pick+rest+energy: 50 sessions, 228 games
+   sessions with a win: 14% (happy) | no win but real progress, fair deaths: 26% (engaged) | frustrated: 60%
+   games: won 3%, died 92%, gave up (nothing happening) 4%; a game lasts 10 min (median), 4-16 (quartiles)
+   deaths: bitten 127, genie 32, jelly 22, cold hand 12, starved 6, tired 5, black hole 4, a bad bundle 3; unseen causes 16%
+   deepest level per game: 0:27 1:39 2:35 3:33 4:24 5:26 6:16 7:8 8:20; got the ball in 7% of games
+   longest stretch with nothing happening: median 46 turns; stuck in a mosquito patch in 33% of games
+   energy per game: bitten -24.6, jelly -9.7, genie -7.1, cold hand -4.0, weight (-1) -2.2, kill -2.1, wall broken -2.1, black hole -1.8, tired (-3) -1.1, bundle -0.7, other -0.0, bottle +0.3, food +1.4
+   genie called in 38% of games (0.9 times per game)
+   time played until the first win (sessions that won): median 0.9 h
+
+== expert, pick+rest+energy: 50 sessions, 123 games
+   sessions with a win: 82% (happy) | no win but real progress, fair deaths: 10% (engaged) | frustrated: 8%
+   games: won 33%, died 59%, gave up (nothing happening) 7%; a game lasts 15 min (median), 11-20 (quartiles)
+   deaths: black hole 30, genie 15, jelly 13, starved 6, cold hand 6, bitten 3; unseen causes 26%
+   deepest level per game: 0:2 1:1 2:5 3:4 4:2 5:9 6:8 7:5 8:87; got the ball in 62% of games
+   longest stretch with nothing happening: median 34 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -15.7, jelly -13.9, cold hand -8.0, genie -5.9, wall broken -4.0, weight (-1) -3.1, kill -2.4, bitten -1.1, bundle -0.1, ladder up -0.0, tired (-3) -0.0, bottle +0.7, food +7.8
+   genie called in 25% of games (0.8 times per game)
+   time played until the first win (sessions that won): median 0.5 h
+
+== novice, pick+rest+energy+jelly+lantern: 50 sessions, 175 games
+   sessions with a win: 68% (happy) | no win but real progress, fair deaths: 16% (engaged) | frustrated: 16%
+   games: won 19%, died 74%, gave up (nothing happening) 6%; a game lasts 12 min (median), 8-16 (quartiles)
+   deaths: bitten 46, genie 22, jelly 20, starved 13, black hole 11, tired 10, cold hand 5, a bad bundle 3; unseen causes 19%
+   deepest level per game: 0:8 1:12 2:14 3:17 4:18 5:9 6:26 7:14 8:57; got the ball in 30% of games
+   longest stretch with nothing happening: median 53 turns; stuck in a mosquito patch in 47% of games
+   energy per game: bitten -16.8, genie -8.8, black hole -6.1, jelly -5.8, kill -5.6, cold hand -5.4, wall broken -2.7, weight (-1) -1.9, tired (-3) -1.2, ladder up -0.7, bundle -0.3, other -0.0, bottle +0.9, food +4.3
+   genie called in 53% of games (1.2 times per game)
+   time played until the first win (sessions that won): median 0.5 h
+
+== informed, pick+rest+energy+jelly+lantern: 50 sessions, 84 games
+   sessions with a win: 98% (happy) | no win but real progress, fair deaths: 0% (engaged) | frustrated: 2%
+   games: won 58%, died 39%, gave up (nothing happening) 2%; a game lasts 11 min (median), 9-15 (quartiles)
+   deaths: genie 16, black hole 7, bitten 3, tired 3, starved 2, cold hand 2; unseen causes 6%
+   deepest level per game: 1:2 2:3 3:2 4:2 5:5 6:2 7:1 8:67; got the ball in 73% of games
+   longest stretch with nothing happening: median 32 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -19.3, genie -6.4, cold hand -5.6, wall broken -5.3, bitten -3.3, kill -3.2, jelly -2.7, weight (-1) -2.5, tired (-3) -0.5, ladder up -0.1, bundle +0.4, bottle +1.2, food +7.7
+   genie called in 23% of games (0.9 times per game)
+   time played until the first win (sessions that won): median 0.3 h
+
+== expert, pick+rest+energy+jelly+lantern: 50 sessions, 76 games
+   sessions with a win: 100% (happy) | no win but real progress, fair deaths: 0% (engaged) | frustrated: 0%
+   games: won 65%, died 32%, gave up (nothing happening) 1%; a game lasts 11 min (median), 9-13 (quartiles)
+   deaths: genie 11, black hole 5, jelly 3, starved 2, bitten 1, tired 1, cold hand 1, a bad bundle 1; unseen causes 16%
+   deepest level per game: 1:1 2:3 3:1 4:2 5:5 6:2 7:4 8:58; got the ball in 75% of games
+   longest stretch with nothing happening: median 35 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -19.9, genie -8.7, cold hand -6.8, kill -3.7, wall broken -3.0, weight (-1) -2.3, jelly -1.3, bitten -0.7, bundle +0.1, bottle +0.5, food +7.8
+   genie called in 26% of games (1.3 times per game)
+   time played until the first win (sessions that won): median 0.2 h
+
+== novice, pick+rest+energy: 50 sessions, 1122 games
+   sessions with a win: 74% (happy) | no win but real progress, fair deaths: 0% (engaged) | frustrated: 26%
+   games: won 3%, died 90%, gave up (nothing happening) 6%; a game lasts 12 min (median), 5-18 (quartiles)
+   deaths: bitten 579, genie 136, jelly 128, starved 66, tired 32, black hole 29, cold hand 29, a bad bundle 16; unseen causes 15%
+   deepest level per game: 0:110 1:164 2:145 3:152 4:145 5:123 6:87 7:68 8:128; got the ball in 7% of games
+   longest stretch with nothing happening: median 49 turns; stuck in a mosquito patch in 39% of games
+   energy per game: bitten -21.7, jelly -11.3, genie -7.5, cold hand -4.6, kill -2.8, weight (-1) -2.3, wall broken -2.2, black hole -1.8, tired (-3) -0.7, bundle -0.1, ladder up -0.1, other -0.0, bottle +0.4, food +1.4
+   genie called in 43% of games (1.0 times per game)
+   time played until the first win (sessions that won): median 3.0 h
+
+== informed, pick+rest+energy: 50 sessions, 206 games
+   sessions with a win: 100% (happy) | no win but real progress, fair deaths: 0% (engaged) | frustrated: 0%
+   games: won 24%, died 71%, gave up (nothing happening) 3%; a game lasts 14 min (median), 9-17 (quartiles)
+   deaths: bitten 52, black hole 42, genie 22, jelly 17, tired 5, cold hand 4, a bad bundle 4, starved 2; unseen causes 14%
+   deepest level per game: 0:8 1:10 2:15 3:9 4:14 5:13 6:13 7:15 8:109; got the ball in 47% of games
+   longest stretch with nothing happening: median 37 turns; stuck in a mosquito patch in 0% of games
+   energy per game: jelly -13.8, black hole -11.9, bitten -10.5, cold hand -6.4, wall broken -3.9, genie -2.9, weight (-1) -2.6, kill -1.3, bundle -0.8, tired (-3) -0.4, ladder up -0.0, bottle +0.8, food +4.7
+   genie called in 14% of games (0.4 times per game)
+   time played until the first win (sessions that won): median 0.9 h
+
+done
+
+== the levels of stalk.sh -d, with the rules built into stalkref.py
+== novice, -d fair: 50 sessions, 228 games
+   sessions with a win: 14% (happy) | no win but real progress, fair deaths: 26% (engaged) | frustrated: 60%
+   games: won 3%, died 92%, gave up (nothing happening) 4%; a game lasts 10 min (median), 4-16 (quartiles)
+   deaths: bitten 127, genie 32, jelly 22, cold hand 12, starved 6, tired 5, black hole 4, a bad bundle 3; unseen causes 16%
+   deepest level per game: 0:27 1:39 2:35 3:33 4:24 5:26 6:16 7:8 8:20; got the ball in 7% of games
+   longest stretch with nothing happening: median 46 turns; stuck in a mosquito patch in 33% of games
+   energy per game: bitten -24.6, jelly -9.7, genie -7.1, cold hand -4.0, weight (-1) -2.2, kill -2.1, wall broken -2.1, black hole -1.8, tired (-3) -1.1, bundle -0.7, other -0.0, bottle +0.3, food +1.4
+   genie called in 38% of games (0.9 times per game)
+   time played until the first win (sessions that won): median 0.9 h
+
+== informed, -d fair: 50 sessions, 163 games
+   sessions with a win: 76% (happy) | no win but real progress, fair deaths: 4% (engaged) | frustrated: 20%
+   games: won 23%, died 73%, gave up (nothing happening) 3%; a game lasts 14 min (median), 9-18 (quartiles)
+   deaths: bitten 41, black hole 34, genie 19, jelly 14, tired 5, cold hand 3, a bad bundle 3; unseen causes 14%
+   deepest level per game: 0:6 1:8 2:12 3:6 4:10 5:13 6:11 7:11 8:86; got the ball in 47% of games
+   longest stretch with nothing happening: median 38 turns; stuck in a mosquito patch in 0% of games
+   energy per game: jelly -14.2, black hole -12.1, bitten -9.9, cold hand -6.6, wall broken -4.0, genie -3.1, weight (-1) -2.5, kill -1.4, bundle -0.5, tired (-3) -0.3, ladder up -0.0, bottle +1.0, food +4.4
+   genie called in 16% of games (0.4 times per game)
+   time played until the first win (sessions that won): median 0.7 h
+
+== expert, -d fair: 50 sessions, 123 games
+   sessions with a win: 82% (happy) | no win but real progress, fair deaths: 10% (engaged) | frustrated: 8%
+   games: won 33%, died 59%, gave up (nothing happening) 7%; a game lasts 15 min (median), 11-20 (quartiles)
+   deaths: black hole 30, genie 15, jelly 13, starved 6, cold hand 6, bitten 3; unseen causes 26%
+   deepest level per game: 0:2 1:1 2:5 3:4 4:2 5:9 6:8 7:5 8:87; got the ball in 62% of games
+   longest stretch with nothing happening: median 34 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -15.7, jelly -13.9, cold hand -8.1, genie -5.9, wall broken -4.0, weight (-1) -3.1, kill -2.4, bitten -1.1, bundle -0.1, ladder up -0.0, tired (-3) -0.0, bottle +0.7, food +7.8
+   genie called in 25% of games (0.8 times per game)
+   time played until the first win (sessions that won): median 0.5 h
+
+== novice, -d easy: 50 sessions, 197 games
+   sessions with a win: 44% (happy) | no win but real progress, fair deaths: 20% (engaged) | frustrated: 36%
+   games: won 11%, died 81%, gave up (nothing happening) 7%; a game lasts 10 min (median), 4-15 (quartiles)
+   deaths: bitten 103, genie 23, jelly 11, black hole 7, cold hand 5, starved 5, tired 5, a bad bundle 2; unseen causes 9%
+   deepest level per game: 0:17 1:18 2:29 3:29 4:18 5:17 6:13 7:13 8:43; got the ball in 20% of games
+   longest stretch with nothing happening: median 45 turns; stuck in a mosquito patch in 35% of games
+   energy per game: bitten -24.7, genie -7.2, jelly -4.7, cold hand -4.6, black hole -4.4, kill -3.4, wall broken -2.6, weight (-1) -1.8, tired (-3) -1.1, ladder up -0.2, bundle +0.0, bottle +0.6, food +2.2
+   genie called in 41% of games (1.0 times per game)
+   time played until the first win (sessions that won): median 0.5 h
+
+== informed, -d easy: 50 sessions, 93 games
+   sessions with a win: 96% (happy) | no win but real progress, fair deaths: 2% (engaged) | frustrated: 2%
+   games: won 51%, died 45%, gave up (nothing happening) 3%; a game lasts 11 min (median), 9-13 (quartiles)
+   deaths: bitten 20, genie 8, starved 6, black hole 5, tired 1, jelly 1, a bad bundle 1; unseen causes 2%
+   deepest level per game: 0:2 1:4 2:5 3:4 4:7 5:4 6:3 7:4 8:60; got the ball in 62% of games
+   longest stretch with nothing happening: median 35 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -16.9, bitten -10.4, cold hand -5.6, genie -4.7, wall broken -4.2, weight (-1) -2.4, kill -2.4, jelly -1.6, tired (-3) -0.5, ladder up -0.0, bundle +0.0, bottle +0.6, food +4.5
+   genie called in 17% of games (0.6 times per game)
+   time played until the first win (sessions that won): median 0.3 h
+
+== expert, -d easy: 50 sessions, 83 games
+   sessions with a win: 98% (happy) | no win but real progress, fair deaths: 2% (engaged) | frustrated: 0%
+   games: won 59%, died 33%, gave up (nothing happening) 7%; a game lasts 11 min (median), 8-14 (quartiles)
+   deaths: genie 16, black hole 5, a bad bundle 2, starved 1, cold hand 1, bitten 1, jelly 1, tired 1; unseen causes 7%
+   deepest level per game: 0:1 1:3 2:4 3:1 4:3 5:3 6:2 7:6 8:60; got the ball in 71% of games
+   longest stretch with nothing happening: median 34 turns; stuck in a mosquito patch in 0% of games
+   energy per game: black hole -18.2, genie -10.6, cold hand -6.8, wall broken -3.6, jelly -2.2, weight (-1) -2.0, kill -1.5, bitten -0.5, ladder up -0.4, bundle -0.3, bottle +0.7, food +7.6
+   genie called in 31% of games (1.5 times per game)
+   time played until the first win (sessions that won): median 0.2 h
+
+done

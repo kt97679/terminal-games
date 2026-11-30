@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""stalk.sh as a player meets it: start, quit, Ctrl-C, Ctrl-Z and fg at three
+places, a small terminal, Enter, a Russian layout, cursor keys, death, the
+way home into the next dungeon, the boss key."""
+import os, re, sys, time
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from human import Terminal
+
+STALK = os.environ.get('STALK_SH', os.path.join(HERE, '..', 'stalk.sh'))   # the game beside this folder
+results = []
+
+
+def run(t, secs):
+    end = time.time() + secs
+    while time.time() < end:
+        t.pump(0.02)
+
+
+def screen(t):
+    return '\n'.join(l.rstrip() for l in t.lines())
+
+
+def wait_text(t, text, secs=10):
+    end = time.time() + secs
+    while time.time() < end:
+        t.pump(0.02)
+        if re.search(text, screen(t)):
+            return True
+    return False
+
+
+def send_utf8(t, s):
+    os.write(t.fd, s.encode())
+
+
+def check(name, ok, info=''):
+    results.append(ok)
+    print('%s %-44s %s' % ('ok  ' if ok else 'FAIL', name, info))
+
+
+def start(env=None, number='42', shell=False):
+    if shell:
+        t = Terminal(['bash', '--norc', '-i'], tag='stalkplay', env=env)
+        run(t, 0.5)
+        t.send('stty -a > /tmp/stalk-stty-before; %s; stty -a > /tmp/stalk-stty-after\r' % STALK)
+    else:
+        t = Terminal(['bash', STALK], tag='stalkplay', env=env)
+    wait_text(t, 'ЗАГАДАЙТЕ')
+    t.send('x')
+    run(t, 0.1)
+    t.send(number + '\r')
+    wait_text(t, 'РЮКЗАК')
+    run(t, 0.3)
+    return t
+
+
+def finish(t):
+    t.send('X')
+    run(t, 0.2)
+    t.send('D')
+    t.wait_exit(5)
+
+
+# 1. quit with X, D
+t = start()
+t.send('X')
+ok1 = wait_text(t, 'ЗАКОНЧИТЬ ИЗВОЛИТЕ')
+t.send('n')
+run(t, 0.3)
+alive = t.alive
+t.send('X')
+run(t, 0.2)
+t.send('d')
+ok2 = wait_text(t, 'ВАШ СЧЕТ')
+t.wait_exit(5)
+check('X asks, N goes on, D ends with the score', ok1 and alive and ok2 and not t.alive, 'exit %s' % t.exit_code())
+check('terminal restored after X', t.terminal_restored(), str(t.errors()[:1]))
+t.cleanup()
+
+# 2. Ctrl-C
+t = start()
+t.send('\x03')
+t.wait_exit(5)
+check('Ctrl-C ends the game', not t.alive)
+check('terminal restored after Ctrl-C', t.terminal_restored(), str(t.errors()[:1]))
+t.cleanup()
+
+# 3. Ctrl-Z and fg: in the game, while typing the number, in the help
+for where in ('game', 'number', 'help'):
+    t = Terminal(['bash', '--norc', '-i'], tag='stalkz')
+    run(t, 0.5)
+    t.send('stty -g > /tmp/stalk-g1; %s; stty -g > /tmp/stalk-g2\r' % STALK)
+    wait_text(t, 'ЗАГАДАЙТЕ')
+    t.send('x')
+    run(t, 0.2)
+    if where == 'number':
+        t.send('4')
+        run(t, 0.2)
+        t.send('\x1a')
+        run(t, 0.5)
+        stopped = 'Stopped' in screen(t) or 'stopped' in screen(t)
+        t.send('fg\r')
+        run(t, 0.8)
+        t.send('2\r')
+    else:
+        t.send('42\r')
+    wait_text(t, 'РЮКЗАК')
+    run(t, 0.3)
+    if where == 'help':
+        t.send('H')
+        wait_text(t, 'ДАЛЬШЕ')
+    if where != 'number':
+        t.send('\x1a')
+        run(t, 0.5)
+        stopped = 'Stopped' in screen(t) or 'stopped' in screen(t)
+        t.send('fg\r')
+        run(t, 0.8)
+    s = screen(t)
+    if where == 'help':
+        back = 'ДАЛЬШЕ' in s
+        t.send(' ')
+        run(t, 0.3)
+        t.send(' ')
+        back = back and wait_text(t, 'РЮКЗАК')
+    elif where == 'game':
+        back = 'ПОДЗЕМЕЛЬЕ' in s and 'РЮКЗАК' in s and '@' in s
+        t.send('6')
+        run(t, 0.3)
+        back = back and 'ЭНЕРГИЯ' in screen(t)
+    else:
+        back = 'ПОДЗЕМЕЛЬЕ' in s and 'РЮКЗАК' in s
+    t.send('X')
+    run(t, 0.2)
+    t.send('D')
+    wait_text(t, 'ВАШ СЧЕТ')
+    run(t, 0.5)
+    restored = open('/tmp/stalk-g1').read() == open('/tmp/stalk-g2').read() if os.path.exists('/tmp/stalk-g2') else False
+    check('Ctrl-Z and fg %s' % where, stopped and back and restored, 'stopped %s, back %s, terminal %s' % (stopped, back, restored))
+    t.send('exit\r')
+    t.wait_exit(5)
+    t.cleanup()
+    for f in ('/tmp/stalk-g1', '/tmp/stalk-g2'):
+        os.path.exists(f) and os.unlink(f)
+
+# 4. a small terminal
+t = Terminal(['bash', STALK], cols=60, rows=20, tag='stalksmall')
+t.wait_exit(5)
+check('a 60x20 terminal is refused', 'at least 80x24' in screen(t) and t.exit_code() == 1, repr(screen(t).strip()[:60]))
+t.cleanup()
+
+# 5. Enter at the help pages, a Russian layout, cursor keys
+t = start()
+send_utf8(t, 'р')                      # the H key with a Russian layout
+ok = wait_text(t, 'ДАЛЬШЕ', 3)
+t.send('\r')
+ok2 = wait_text(t, 'ПОЙДЕМ ДАЛЬШЕ', 3)
+t.send('\r')
+ok3 = wait_text(t, 'РЮКЗАК', 3) and 'ПОЙДЕМ' not in screen(t)
+check('р (H on a Russian layout) shows the help', ok)
+check('Enter turns the help pages, once each', ok2 and ok3)
+before = [l for l in t.lines()]
+t.send('\x1b[C')                       # cursor right: the same as 6
+run(t, 0.5)
+moved = before != [l for l in t.lines()] and 'ЧТО-ЧТО' not in screen(t)
+check('a cursor key moves (or bumps a wall)', moved)
+finish(t)
+t.cleanup()
+
+# 6. death
+t = start(env={'STALK_PATCH': 'ENERGY=-5'})
+t.send('0')
+ok = wait_text(t, 'ЖЕРТВОЙ ЭТОГО ПОДЗЕМЕЛЬЯ') and wait_text(t, 'ВАШ СЧЕТ')
+t.wait_exit(5)
+check('death, the score, the end', ok and not t.alive)
+check('terminal restored after death', t.terminal_restored())
+t.cleanup()
+
+# 7. home with the ball: the next dungeon
+t = start(env={'STALK_PATCH': 'BALL=1 ROW=2 COL=3'})
+t.send('4')
+ok = wait_text(t, 'А ДАЛЬШЕ ПОЙДЕТЕ')
+t.send('Y')
+ok2 = wait_text(t, 'ПОДЗЕМЕЛЬЕ +2', 10) and wait_text(t, 'РЕЙТИНГ +50', 3)
+check('home with the ball, Y: dungeon 2, rating 50', ok and ok2)
+finish(t)
+t.cleanup()
+
+# 8. the boss key
+t = start()
+t.send('N')
+run(t, 0.5)
+hidden = 'РЮКЗАК' not in screen(t)
+t.send('Q')
+run(t, 0.3)
+still = 'РЮКЗАК' not in screen(t)
+t.send('p')
+back = wait_text(t, 'РЮКЗАК', 3)
+check('N hides the screen until P', hidden and still and back)
+finish(t)
+t.cleanup()
+
+print('%d of %d passed' % (sum(results), len(results)))
+sys.exit(0 if all(results) else 1)

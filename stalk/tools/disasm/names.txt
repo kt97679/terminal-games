@@ -1,0 +1,28 @@
+# octal offset from R5, name
+2 g2
+4 LEVEL
+6 NR       # neighbour row
+10 NC      # neighbour col
+12 ROW     # player row
+14 COL     # player col
+16 I
+20 J
+22 T22
+24 T24
+34 OLDROW
+36 OLDCOL
+42 SEEDHI
+44 SEEDLO
+47 LANTERN
+53 KEY
+54 UNDER   # byte: cell under the player
+55 OLDUNDER
+56 RATING
+60 ENERGY
+62 WEAPON
+64 ARMOUR
+66 BANK
+11070 PCELL   # pointer to the player's map cell
+11072 NCELL   # pointer to the neighbour's map cell
+33074 PATTR
+33076 NATTR

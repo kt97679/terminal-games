@@ -469,12 +469,13 @@ It was checked like the model: `shcheck.py` plays `stalk.sh` and
 when `STALK_DUMP` names a file) after every turn, and with `-o` the rendered
 screen too, at each difficulty (the model has the rules of `-d` built in);
 `playtest.py` covers starting, quitting, Ctrl-C, Ctrl-Z, a small terminal,
-the keyboard, death, the next dungeon and the boss key. The checkers and
-the model are kept with the emulator, not in this repository.
+the keyboard, death, the next dungeon and the boss key. The emulator, the
+model and the checkers are in `tools/` (its README says how to run them; the
+original binary is fetched by `tools/fetch.sh`, not kept here).
 
 ### Difficulty (`-d`)
 
-The original is hard. In `humansim.py` (in the checkers' package) simulated
+The original is hard. In `tools/humansim.py` simulated
 players who see only the screen won 3 games in 100 when careful and with
 every trick known (expert), about 1 in 230 when they had read the help
 (informed), and none when they had not (novice). Most deaths come from the

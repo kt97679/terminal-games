@@ -1,0 +1,10 @@
+# fetch.sh's output: the original binaries (not kept here - their copyright is unknown) and what is made from them
+/STALK.SAV
+/XONIX.SAV
+/STALK.MEM
+/strings.json
+/disasm/stalk-full.dis
+# what the runs leave
+__pycache__/
+/runs/
+/runs-sh/
