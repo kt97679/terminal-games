@@ -14,7 +14,8 @@
 # were the VT100 symbols for LF, CR, FF and NL, missing in many modern fonts,
 # so they are shown as % $ # & (-o shows the symbols), and the door is a
 # lower block instead of scan line 7. Pacman is @ here, an asterisk in the
-# original. -a uses plain ascii.
+# original, and the tunnels are : (blank in the original). -a uses plain
+# ascii.
 #
 # Keys: 8 / 2 / 4 / 6 (the original's keypad) or cursor keys - up / down /
 # left / right, q or 2 escapes - quit, ctrl-z - suspend (fg redraws). Pacman

@@ -77,6 +77,8 @@ The maze, the monsters' moves and speeds, the timings and the scores follow the 
 are kept, so the two can be read side by side. What differs is only how some things look:
 
 - pacman is `@`; the original drew an asterisk;
+- the tunnels are `:`, so you see where they are (the monsters slow down in them); the original's tunnel character
+  is a blank in the VT100's graphics set;
 - the monsters are `% $ # &`, as the VT100 symbols are missing from many fonts (`-o` shows them);
 - the monsters' door is a lower block `▁`, as the VT100's horizontal scan line 7 is missing from many fonts.
 
