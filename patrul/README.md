@@ -92,7 +92,7 @@ your class and on whether any Klingon is left.
 [`tools/`](tools/README.md) runs the original in the PDP-11 emulator of STALK's tools, with RT-11's keyboard call of
 the SJ monitor (which never waits), and `patrul.sh` with the same keys at the same moments - a moment is a loop of
 polling the keyboard, a batch of the main wait or a poll of the phasers - and compares the screen at every one of
-them. In 80 random scripts of 300 to 1500 loops - every key, the phasers, torpedoes, the shield, repairs, docking,
+them. In 92 random scripts of 300 to 1500 loops - every key, the phasers, torpedoes, the shield, repairs, docking,
 the death ray with right and wrong passwords - the screens were the same.
 
 The time is a DVK's. The program has no clock: its time is a batch of 2048 polls of the keyboard. RT-11's own SJ
@@ -100,6 +100,14 @@ monitor (V5.3, from the soviet-tetris project's system disk), run in the emulato
 that finds no key; with the program's own three, a batch is 233472 instructions - 0.47 s at the 500000 instructions a
 second of a DVK - and the terminal line takes the time of its output at 4800 baud. A key ends a batch at once, as it
 did: typing fast held the time back.
+
+Kept as the program had them:
+
+- a Klingon's hit takes the energy twice (the routine subtracts it, then calls the one that subtracts and shows it);
+- a supernova's message always says «уничтожено 0 клингонов»: the count was taken from a register that printing the
+  status had just used;
+- the coordinates panel prints the quadrant on the line «Сектор» and the sector on «Квадрант»;
+- three wrong passwords of the death ray end the game however far apart, unless the right one came in between.
 
 ## Editions
 

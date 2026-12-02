@@ -922,7 +922,8 @@ supernova() { # 23676: a star of a random quadrant explodes and burns it
     ((MAPS[q] = MAPC[q] = MAPK[q] = 8#52, k = GAL[q] >> 3 & 7, KLEFT -= k, KDEAD += k))
     status
     local t=$T_24066 a b c
-    chr $((k + 8#60)); c=$RES
+    # the count put into the text was R1 after 14172 had printed numbers: the last quotient of 2644, 0
+    chr $((KDEAD / 10000 + 8#60)); c=$RES
     chr $((x + 8#61)); a=$RES
     chr $((y + 8#61)); b=$RES
     panel_top
