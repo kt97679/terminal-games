@@ -127,6 +127,30 @@ def test_gtlin():
         'SP %o buffer %r out %r' % (m.rw(RES), got, bytes(t.out))
 
 
+def test_csispc_string():
+    """.CSISPC with a command string (DECUS C opens tt: so): the 39 words filled, the switch count pushed"""
+    code = PUSHI(BUF) + PUSHI(0) + PUSHI(0o3700) + CLRM(CARRY) + EMT(0o345) + ADCM(CARRY) + STSP(RES) + EXIT
+    text = b'out.lst=tt:,dk:game.dat\0'
+    words = [text[i] | text[i + 1] << 8 for i in range(0, len(text), 2)]
+    m, _ = run(code, [(0o3700, words), (BUF, [0o7777] * 39)])
+    spec = [m.rw(BUF + 2 * i) for i in range(39)]
+    want = [0] * 39
+    want[0:4] = dblk('DK', 'OUT', 'LST')
+    want[15:19] = dblk('TT', '', '')
+    want[19:23] = dblk('DK', 'GAME', 'DAT')
+    return (m.rw(CARRY) == 0 and m.rw(RES) == SP0 - 2 and m.rw(SP0 - 2) == 0 and spec == want,
+            'carry %o SP %o count %o spec %s' % (m.rw(CARRY), m.rw(RES), m.rw(SP0 - 2),
+                                                 ' '.join('%o' % w for w in spec)))
+
+
+def test_gval_monitor_start():
+    """.GVAL of offset 0 is the monitor's first word, an instruction, never 0 (DECUS C reads its command
+    line with .GTLIN only then)"""
+    code = MOVI(AREA, 0) + EMT(0o375) + STR(0, RES) + EXIT
+    m, _ = run(code, [(AREA, [0o34 << 8, 0])])
+    return m.rw(RES) != 0, 'got %o' % m.rw(RES)
+
+
 def test_sj_ttyin():
     """--sj: .TTYIN with no key returns at once with the carry set (the SJ monitor), whatever the JSW"""
     code = CLRM(CARRY) + EMT(0o340) + ADCM(CARRY) + EXIT

@@ -285,6 +285,8 @@ class Machine:
         w = lambda a: self.mem[a] | self.mem[a + 1] << 8
         self.r[7], self.r[6] = w(0o40), w(0o42)
         self.ww(0o54, RMON)                  # pointer to the resident monitor
+        self.ww(RMON, 0o137)                 # it begins with an instruction (JMP @#), as RT-11's does
+        self.ww(RMON + 2, RMON + 0o1000)
         self.ww(RMON + 0o276, 0o2405)        # RT-11 version 5, release 5
         self.ww(RMON + 0o300, 0o100040)      # configuration: clock present, 50 Hz
         self.trpset = 0
@@ -456,7 +458,7 @@ class Machine:
             if k is None:
                 if jsw & 0o100:              # no wait: carry set
                     self.c = 1
-                    self.wait_input()
+                    self.wait_input(blocked=False)
                     return
                 while k is None:             # wait for a key
                     self.wait_input()
@@ -506,8 +508,10 @@ class Machine:
             if code == 0o345 and self.rw(r[6] + 4) & 1:
                 self.gtlin()
                 return
-            for _ in range(3):
-                self.pop()
+            cstring, defext, outspc = self.pop(), self.pop(), self.pop()
+            if code == 0o345 and cstring:    # .CSISPC of a string in memory (DECUS C opens tt: so)
+                self.csispc(cstring, outspc)
+                return
             self.unknown(f'EMT {code:o} (the command string interpreter)')
             self.c = 1
         elif code in (0o346, 0o347):         # .LOCK .UNLOCK
@@ -686,25 +690,62 @@ class Machine:
         self.wb(buf + n, 0)
         self.c = 0
 
+    def csispc(self, a, outspc):
+        """.CSISPC of a string: out1,out2,out3=in1,...,in6 into 3 specs of 5 words (device, name, name,
+        extension, size; RAD50) and 6 of 4 at outspc; a spec without a device takes the one before it (DK:
+        for the first of each side). Switches are not read: their count, 0, is pushed."""
+        text = ''
+        while self.rb(a) and len(text) < 80:
+            text += chr(self.rb(a) & 0o177).upper()
+            a += 1
+
+        def r50(s):
+            return sum(R50.index(ch) * 40 ** (2 - i) for i, ch in enumerate((s + '   ')[:3]) if ch in R50)
+        for i in range(39):
+            self.ww(outspc + 2 * i, 0)
+        outs, _, ins = text.rpartition('=')
+        for first, words, count, specs in ((0, 5, 3, outs), (15, 4, 6, ins)):
+            dev = 'DK'
+            for n, spec in enumerate(specs.split(',')[:count]):
+                spec = spec.split('/')[0].split('[')[0].strip()
+                if not spec:
+                    continue
+                if ':' in spec:
+                    dev, spec = spec.split(':', 1)
+                name, _, ext = spec.partition('.')
+                base = outspc + 2 * (first + words * n)
+                for i, s in enumerate((dev, name[:3], name[3:6], ext[:3])):
+                    self.ww(base + 2 * i, r50(s))
+        self.push(0)
+        self.c = 0
+
     def unknown(self, what):
         log = os.environ.get('RT11PLAY_TRACE')
         if log:
             with open(log, 'a') as f:
                 f.write(f'{what} at pc {self.r[7] - 2:o}\n')
 
-    def wait_input(self):
+    def wait_input(self, blocked=True):
+        """no key yet; blocked: the program waits for it (its time goes on, it does not catch up later)"""
+        t = time.time()
         self.term.flush()
         self.idle += 1
         if self.idle > 20:
             time.sleep(0.003)
+        if blocked:
+            self.t0 += time.time() - t
 
     def output_wait(self):
+        """the program waits while the line has more than RT-11's buffer to send: that time is the
+        program's too, so it is not caught up afterwards with more instructions a second"""
+        t = time.time()
         while True:
             wait = self.term.busy()          # read once: it goes down while we look
             if wait <= 0:
                 break
             self.term.flush()
             time.sleep(min(wait, 0.01))
+        self.t0 += time.time() - t
 
     # ------------------------------------------------------------------ processor
     def run(self):
