@@ -15,7 +15,7 @@ takes `STALK.SAV` and `XONIX.SAV` from `games.dsk`, and makes `STALK.MEM`, the l
 
 | File | What it is |
 |---|---|
-| `rt11play.py` | a PDP-11 (EIS, FIS) with the RT-11 calls games need and the 15IE-00-013 terminal translated to a modern one: `python3 rt11play.py STALK.SAV` plays the original (`XONIX.SAV` too); `--sj` (the SJ monitor's keyboard), `--dir DIR` (files) and `--koi8` (an 8-bit terminal) are for other games of the disks, `--help` says when |
+| `rt11play.py` | a PDP-11 (EIS, FIS) with the RT-11 calls games need and the 15IE-00-013 terminal translated to a modern one: `python3 rt11play.py STALK.SAV` plays the original (`XONIX.SAV` too); `--sj` (the SJ monitor's keyboard: a poll with no key returns at once and takes RT-11's 111 instructions), `--dir DIR` (files) and `--koi8` (an 8-bit terminal) are for other games of the disks, `--help` says when |
 | `rt11test.py` | the RT-11 calls of `rt11play.py` checked one by one with tiny programs: what each pops from the stack, returns and sets; run it after changing them |
 | `stalkref.py` | a Python model of the whole game written from the rules (the executable form of the document); `Game(hi, lo, 'fair')` and `'easy'` have the rules of `stalk.sh -d` |
 | `lockstep.py` | plays the original and the model side by side and compares them after every turn: memory and terminal output, byte for byte |

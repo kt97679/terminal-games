@@ -458,6 +458,7 @@ class Machine:
             if k is None:
                 if jsw & 0o100:              # no wait: carry set
                     self.c = 1
+                    self.count += 111        # RT-11 V5.3 SJ's own code for it: 111 instructions
                     self.wait_input(blocked=False)
                     return
                 while k is None:             # wait for a key
