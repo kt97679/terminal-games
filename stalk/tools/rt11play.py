@@ -8,7 +8,7 @@ RT-11 calls a game needs are done here (terminal input and output, exit,
 memory top, time), and the 15IE-00-013 terminal (VT52 codes, KOI-7 with SO/SI
 for Cyrillic) is translated to a UTF-8 terminal.
 
-usage: rt11play.py [--baud N] [--ips N] [--log file] [--latin] program.sav
+usage: rt11play.py [--baud N] [--ips N] [--log file] [--latin] [--koi8] [--sj] [--dir DIR] program.sav
 
   --baud N  speed of the terminal line: output is shown at this speed, as on
             the real terminal (default 4800, 0 - as fast as possible)
@@ -17,6 +17,14 @@ usage: rt11play.py [--baud N] [--ips N] [--log file] [--latin] program.sav
   --log f   write everything the program sends to the terminal to file f
   --latin   show codes 140-176 as small Latin letters, as the 15IE-00-013 did in
             its Latin set (by default they are capital Cyrillic letters, KOI-7 N2)
+  --koi8    show codes 300-377 as KOI-8 Cyrillic letters, for programs written for
+            an 8-bit terminal (the 15IE-00-013 had 7 bits)
+  --sj      the keyboard as RT-11's SJ monitor had it: .TTYIN returns at once,
+            with the carry set, when no key is waiting (games that count their
+            polls or poll in a loop of their own need it)
+  --dir DIR the program's files (.LOOKUP, .ENTER, .READ, .WRITE) are files of DIR;
+            without it the program has none. TT: and Fortran's numbered units are
+            the terminal
 
 Keys: as on a KOI-7 N2 keyboard, Latin letters are sent as capitals (a and A
 are both A) and Cyrillic letters as the codes 140-176 (а is the code of Latin
@@ -30,6 +38,13 @@ import math, os, select, sys, termios, time
 RAM_TOP = 0o140000      # programs get memory up to here
 RMON = 0o140000         # a resident monitor table for programs that look at it (@#54)
 IO = 0o160000           # I/O page
+
+
+R50 = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ$.%0123456789'
+
+
+def rad50(w):
+    return R50[w // 1600 % 40] + R50[w // 40 % 40] + R50[w % 40]
 
 
 class Trap(Exception):
@@ -48,8 +63,9 @@ class Exit(Halt):
 class Terminal:
     """The 15IE-00-013 terminal on a modern one: VT52 codes and KOI-7 in, ANSI and UTF-8 out."""
 
-    def __init__(self, baud, log, latin=False):
+    def __init__(self, baud, log, latin=False, koi8=False):
         self.latin = latin          # show codes 140-176 as small Latin letters (15IE-00-013 Latin set)
+        self.koi8 = koi8            # show codes 300-377 as KOI-8 Cyrillic letters (an 8-bit terminal)
         self.n2_keys = not latin    # Latin letters are sent as capitals, Cyrillic ones as codes 140-176
         self.fin, self.fout = sys.stdin.fileno(), sys.stdout.fileno()
         self.saved = termios.tcgetattr(self.fin)
@@ -82,8 +98,10 @@ class Terminal:
         """character from the program"""
         if self.log:
             self.log.write(bytes([b]))
-        b &= 0x7f
-        s = self.translate(b)
+        if getattr(self, 'koi8', False) and b >= 0o300 and not self.esc:
+            s = bytes([b]).decode('koi8-r')
+        else:
+            s = self.translate(b & 0x7f)
         now = time.time()
         if self.char_time:
             self.line_free = max(self.line_free, now) + self.char_time
@@ -257,7 +275,7 @@ def float_to_dec(x):
 
 
 class Machine:
-    def __init__(self, image, term, ips):
+    def __init__(self, image, term, ips, sj=False, files=None):
         self.mem = bytearray(65536)
         self.mem[:len(image)] = image[:RAM_TOP]
         self.term = term
@@ -270,6 +288,9 @@ class Machine:
         self.ww(RMON + 0o276, 0o2405)        # RT-11 version 5, release 5
         self.ww(RMON + 0o300, 0o100040)      # configuration: clock present, 50 Hz
         self.trpset = 0
+        self.sj = sj                         # .TTYIN as under the SJ monitor: never waits
+        self.files = files                   # the directory of the program's files, or None
+        self.chan = {}                       # open channels: number -> (kind, file object)
         self.ips = ips
         self.count = 0
         self.t0 = time.time()
@@ -430,7 +451,7 @@ class Machine:
             blk = ' '.join(f'{self.rw(r[0] + i):06o}' for i in range(0, 12, 2)) if code == 0o375 else ''
             self.debug.write(f'{self.count:9d} pc {r[7] - 2:06o} EMT {code:o} r0 {r[0]:06o} jsw {self.rw(0o44):06o} {blk}\n')
         if code == 0o340:                    # .TTYIN
-            jsw = self.rw(0o44)
+            jsw = self.rw(0o44) | (0o100 if self.sj else 0)
             k = self.term.getkey() if jsw & 0o10000 else self.term.getline_char()
             if k is None:
                 if jsw & 0o100:              # no wait: carry set
@@ -464,10 +485,52 @@ class Machine:
             top = min(r[0], RAM_TOP - 2)
             r[0] = top
             self.ww(0o50, top)
-        elif code in (0o355, 0o352, 0o353, 0o357):   # .RCTRLO .SRESET .QSET .HRESET
+        elif code in (0o355, 0o352, 0o357):  # .RCTRLO .SRESET .HRESET
+            self.c = 0
+        elif code == 0o353:                  # .QSET: the queue's address is on the stack
+            self.pop()
+            self.c = 0
+        elif code == 0o342:                  # .DSTATUS: R0 the device name, the answer's address on the stack
+            buf = self.pop()
+            kind = self.device(self.rw(r[0]))
+            if kind is None:
+                self.c = 1
+                return
+            for i, v in enumerate((4, 0, 1, 0) if kind == 'tt' else (0o100000, 0, 1, 0o177777)):
+                self.ww(buf + 2 * i, v)
+            self.c = 0
+        elif code == 0o343:                  # .FETCH, .RELEAS: the address on the stack; handlers are resident
+            r[0] = self.pop()
+            self.c = 0
+        elif code in (0o344, 0o345):         # .CSIGEN .CSISPC, and .GTLIN (an odd third word)
+            if code == 0o345 and self.rw(r[6] + 4) & 1:
+                self.gtlin()
+                return
+            for _ in range(3):
+                self.pop()
+            self.unknown(f'EMT {code:o} (the command string interpreter)')
+            self.c = 1
+        elif code in (0o346, 0o347):         # .LOCK .UNLOCK
             self.c = 0
         elif code == 0o374:
+            c, ch = r[0] >> 8, r[0] & 0o377
+            if c == 0:                       # .WAIT
+                self.c = 0 if ch in self.chan else 1
+            elif c in (3, 6):                # .PURGE .CLOSE
+                self.close_chan(ch)
+                self.c = 0
+            elif c == 0o12:                  # .DATE
+                t = time.localtime()
+                y = t.tm_year - 1972
+                r[0] = ((y >> 5) & 3) << 14 | t.tm_mon << 10 | t.tm_mday << 5 | y & 31
+                self.c = 0
+            else:
+                self.c = 0
+        elif 0o160 <= code <= 0o177:         # .CLOSE, version 1
+            self.close_chan(code - 0o160)
             self.c = 0
+        elif 0o240 <= code <= 0o257:         # .WAIT, version 1
+            self.c = 0 if code - 0o240 in self.chan else 1
         elif code == 0o375:
             blk = r[0]
             req = self.rb(blk + 1)
@@ -489,11 +552,18 @@ class Machine:
                 self.term.flush(force=True)
                 time.sleep(((self.rw(tb) << 16) + self.rw(tb + 2)) / 50.0)
                 self.c = 0
-            elif req == 0o20:                # .GTJB
+            elif req == 0o20:                # .GTJB: 8 words; 12 in V5's form (subcode 1) with a job block
                 buf = self.rw(blk + 2)
-                for i in range(0, 24, 2):
+                n = 12 if self.rb(blk) == 1 and self.rw(blk + 4) != 0o177775 else 8
+                for i in range(0, 2 * n, 2):
                     self.ww(buf + i, 0)
                 self.ww(buf + 2, RAM_TOP - 2)
+                self.c = 0
+            elif req in (1, 2):              # .LOOKUP .ENTER
+                self.open_chan(blk, req == 2)
+            elif req in (0o10, 0o11):        # .READ(W,C) .WRITE(W,C)
+                self.transfer(blk, req == 0o11)
+            elif req in (0o15, 0o31, 0o35):  # .CDFN .PROTECT .SCCA
                 self.c = 0
             else:
                 self.unknown(f'EMT 375 request {req:o} channel {self.rb(blk):o}')
@@ -501,6 +571,120 @@ class Machine:
         else:
             self.unknown(f'EMT {code:o}')
             self.c = 1
+
+    def pop(self):
+        v = self.rw(self.r[6])
+        self.r[6] = (self.r[6] + 2) & 0xffff
+        return v
+
+    def device(self, word):
+        """kind of a device by its RAD50 name: 'tt' (the terminal), 'file' (a disk), None (not here)"""
+        name = rad50(word).strip()
+        if name in ('TT', 'LP', 'LS') or name.isdigit():     # Fortran's units 5, 6, 7 are logical names
+            return 'tt'
+        if name in ('', 'DK', 'SY') or name[:2] in ('DK', 'SY', 'DX', 'DY', 'MX', 'MY', 'RK', 'DL', 'DU'):
+            return 'file'
+        return None
+
+    def open_chan(self, blk, enter):
+        dblk = self.rw(blk + 2)
+        ch = self.rb(blk)
+        kind = self.device(self.rw(dblk))
+        name = (rad50(self.rw(dblk + 2)) + rad50(self.rw(dblk + 4))).strip() + '.' + rad50(self.rw(dblk + 6)).strip()
+        if kind == 'tt' or kind and name == '.':
+            self.chan[ch] = ('tt', None)
+            self.r[0], self.c = 0, 0
+            return
+        path = os.path.join(self.files, name) if kind == 'file' and self.files else None
+        if path is None or not enter and not os.path.isfile(path):
+            self.wb(0o52, 1)                 # file not found
+            self.c = 1
+            return
+        f = open(path, 'w+b' if enter else 'r+b')
+        self.close_chan(ch)
+        self.chan[ch] = ('file', f)
+        if enter:                            # the size asked for; 0 and -1 ask for the largest space
+            size = self.rw(blk + 4) if self.rw(blk + 4) not in (0, 0o177777) else 0o177777
+        else:
+            size = (os.path.getsize(path) + 511) // 512
+        self.r[0], self.c = size, 0
+
+    def transfer(self, blk, write):
+        ch = self.rb(blk)
+        block, buf, wcnt = self.rw(blk + 2), self.rw(blk + 4), self.rw(blk + 6)
+        kind, f = self.chan.get(ch, (None, None))
+        if kind is None:
+            self.wb(0o52, 2)                 # channel not open
+            self.c = 1
+            return
+        if kind == 'tt':
+            if write:
+                for i in range(2 * wcnt):
+                    b = self.rb(buf + i)
+                    if b:
+                        self.output_wait()
+                        self.term.put(b)
+                self.r[0] = wcnt
+            else:                            # a line, with its CR LF
+                n = 0
+                while n < 2 * wcnt:
+                    k = self.term.getline_char()
+                    if k is None:
+                        self.wait_input()
+                        continue
+                    self.wb(buf + n, k)
+                    n += 1
+                    if k == 0o12:
+                        break
+                self.r[0] = (n + 1) // 2
+            self.c = 0
+            return
+        if write:
+            f.seek(block * 512)
+            f.write(bytes(self.rb(buf + i) for i in range(2 * wcnt)))
+            f.flush()
+            self.r[0] = wcnt
+        else:
+            f.seek(block * 512)
+            data = f.read(2 * wcnt)
+            if not data:
+                self.wb(0o52, 0)             # end of file
+                self.c = 1
+                return
+            data += bytes(2 * wcnt - len(data))
+            for i, b in enumerate(data):
+                self.wb(buf + i, b)
+            self.r[0] = wcnt
+        self.c = 0
+
+    def close_chan(self, ch):
+        kind, f = self.chan.pop(ch, (None, None))
+        if f:
+            f.close()
+
+    def gtlin(self):
+        """.GTLIN: the prompt (as .PRINT, if any), a line from the terminal into the buffer, without its CR LF"""
+        sp = self.r[6]
+        prompt, buf = self.rw(sp + 2), self.rw(sp + 6)
+        self.r[6] = (sp + 8) & 0xffff
+        a = prompt
+        while prompt and self.rb(a) not in (0, 0o200):
+            self.output_wait()
+            self.term.put(self.rb(a))
+            a += 1
+        n = 0
+        while True:
+            k = self.term.getline_char()
+            if k is None:
+                self.wait_input()
+                continue
+            if k == 0o12:
+                break
+            if k != 0o15 and n < 80:
+                self.wb(buf + n, k)
+                n += 1
+        self.wb(buf + n, 0)
+        self.c = 0
 
     def unknown(self, what):
         log = os.environ.get('RT11PLAY_TRACE')
@@ -930,7 +1114,7 @@ def main():
         import faulthandler, signal
         faulthandler.register(signal.SIGUSR1, open(os.environ['RT11PLAY_DEBUG'] + '.stack', 'w'))
     args = sys.argv[1:]
-    baud, ips, log, latin = 4800, 500000, None, False
+    baud, ips, log, latin, koi8, sj, files = 4800, 500000, None, False, False, False, None
     while args and args[0].startswith('--'):
         opt = args.pop(0)
         if opt == '--baud':
@@ -941,14 +1125,22 @@ def main():
             log = args.pop(0)
         elif opt == '--latin':
             latin = True
+        elif opt == '--koi8':
+            koi8 = True
+        elif opt == '--sj':
+            sj = True
+        elif opt == '--dir':
+            files = args.pop(0)
+            if not os.path.isdir(files):
+                sys.exit(f'rt11play: {files}: not a directory')
         else:
             sys.exit(__doc__)
     if len(args) != 1:
         sys.exit(__doc__)
     image = open(args[0], 'rb').read()
-    term = Terminal(baud, log, latin)
+    term = Terminal(baud, log, latin, koi8)
     try:
-        Machine(image, term, ips).run()
+        Machine(image, term, ips, sj, files).run()
     finally:
         term.close()
 

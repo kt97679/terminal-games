@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
+"""rt11test.py - tests of rt11play.py's RT-11 calls, each a few PDP-11 instructions assembled here: what the
+monitor returns, and that the stack is where the program expects it after the call.
+
+usage: rt11test.py [-v]     (exit status 0 when every test passes)
+"""
+import os, sys, tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rt11play as R
+
+ORG, SP0 = 0o1000, 0o1000
+
+
+class Term:
+    """a terminal with no screen: keys from a list, output collected"""
+    def __init__(self, keys=b''):
+        self.keys, self.out, self.line = list(keys), bytearray(), []
+    def ready(self): return bool(self.keys)
+    def getkey(self): return self.keys.pop(0) if self.keys else None
+    def getline_char(self):
+        if not self.line:                  # RT-11 gives a line when it is ended
+            if 0o15 not in self.keys:
+                return None
+            i = self.keys.index(0o15)
+            self.line = self.keys[:i] + [0o15, 0o12]
+            del self.keys[:i + 1]
+        return self.line.pop(0)
+    def put(self, b): self.out.append(b)
+    def busy(self): return 0
+    def flush(self, force=False): pass
+    def close(self): pass
+
+
+def image(code, data=()):
+    """code: words at ORG; data: (address, words) pairs"""
+    mem = bytearray(0o2000 + 2 * len(code) + 0o4000)
+    def w(a, v):
+        mem[a], mem[a + 1] = v & 0xff, (v >> 8) & 0xff
+    w(0o40, ORG); w(0o42, SP0)
+    for i, v in enumerate(code):
+        w(ORG + 2 * i, v)
+    for a, vs in data:
+        for i, v in enumerate(vs):
+            w(a + 2 * i, v)
+    return bytes(mem)
+
+
+def run(code, data=(), keys=b'', opts=None, steps=20000):
+    term = Term(keys)
+    m = R.Machine(image(code, data), term, 0, **(opts or {})) if opts else R.Machine(image(code, data), term, 0)
+    try:
+        for _ in range(steps):
+            m.step()
+    except R.Halt:
+        pass
+    return m, term
+
+
+# a few instructions
+def MOVI(v, reg): return [0o012700 | reg, v & 0xffff]          # MOV #v,Rn
+def PUSHI(v): return [0o012746, v & 0xffff]                     # MOV #v,-(SP)
+def MOVIM(v, a): return [0o012737, v & 0xffff, a]              # MOV #v,@#a
+def STR(reg, a): return [0o010037 | reg << 6, a]               # MOV Rn,@#a
+def STSP(a): return [0o010637, a]                              # MOV SP,@#a
+def CLRM(a): return [0o005037, a]                              # CLR @#a
+def ADCM(a): return [0o005537, a]                              # ADC @#a: the carry into a word
+def EMT(n): return [0o104000 | n]
+EXIT = EMT(0o350)
+
+R50 = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ$.%0123456789'
+def rad50(s):
+    s = s.ljust(3)
+    return (R50.index(s[0]) * 40 + R50.index(s[1])) * 40 + R50.index(s[2])
+def dblk(dev, name, ext):
+    name = name.ljust(6)
+    return [rad50(dev), rad50(name[:3]), rad50(name[3:]), rad50(ext)]
+
+RES, CARRY, AREA, BUF, DB = 0o3000, 0o3002, 0o3100, 0o3200, 0o3600
+
+
+def test_gtjb_8_words():
+    """.GTJB without the job block (old format): 8 words, the word after them untouched"""
+    code = MOVIM(0o125252, BUF + 16) + MOVI(AREA, 0) + EMT(0o375) + EXIT
+    m, _ = run(code, [(AREA, [0o20 << 8, BUF, 0o4567])])
+    return m.rw(BUF + 16) == 0o125252, 'word 9 of the buffer: %o' % m.rw(BUF + 16)
+
+
+def test_gtjb_12_words():
+    """.GTJB in V5's format (subcode 1) with a job block: 12 words"""
+    code = MOVIM(0o125252, BUF + 22) + MOVI(AREA, 0) + EMT(0o375) + EXIT
+    m, _ = run(code, [(AREA, [0o20 << 8 | 1, BUF, 0o177777])])
+    return m.rw(BUF + 22) != 0o125252 and m.rw(BUF + 24) == 0, 'word 12: %o' % m.rw(BUF + 22)
+
+
+def test_qset_pops():
+    """.QSET: the queue's address is on the stack, the monitor takes it"""
+    code = PUSHI(0o3400) + MOVI(4, 0) + EMT(0o353) + STSP(RES) + EXIT
+    m, _ = run(code)
+    return m.rw(RES) == SP0, 'SP after: %o' % m.rw(RES)
+
+
+def test_dstatus():
+    """.DSTATUS: R0 the device name, the 4-word answer's address on the stack (popped)"""
+    code = CLRM(CARRY) + PUSHI(BUF) + MOVI(DB, 0) + EMT(0o342) + STSP(RES) + ADCM(CARRY) + EXIT
+    m, _ = run(code, [(DB, [rad50('TT')]), (BUF, [0o177777] * 4)])
+    return m.rw(RES) == SP0 and m.rw(CARRY) == 0 and m.rw(BUF) & 0o377 == 4, \
+        'SP %o carry %o status %o' % (m.rw(RES), m.rw(CARRY), m.rw(BUF))
+
+
+def test_fetch():
+    """.FETCH: the load address on the stack (popped), R0 the first free address, here the same"""
+    code = CLRM(CARRY) + PUSHI(0o5000) + MOVI(DB, 0) + EMT(0o343) + STSP(RES) + STR(0, RES + 4) + ADCM(CARRY) + EXIT
+    m, _ = run(code, [(DB, [rad50('DK')])])
+    return m.rw(RES) == SP0 and m.rw(RES + 4) == 0o5000 and m.rw(CARRY) == 0, \
+        'SP %o R0 %o carry %o' % (m.rw(RES), m.rw(RES + 4), m.rw(CARRY))
+
+
+def test_gtlin():
+    """.GTLIN: the prompt printed, the line in the buffer (no CR LF), 4 words popped"""
+    code = PUSHI(BUF) + PUSHI(1) + PUSHI(0o3700) + PUSHI(0) + EMT(0o345) + STSP(RES) + EXIT
+    prompt = [ord('?') | ord(' ') << 8, 0o200]
+    m, t = run(code, [(0o3700, prompt)], keys=b'ABC\r')
+    got = bytes(m.mem[BUF:BUF + 4])
+    return m.rw(RES) == SP0 and got == b'ABC\0' and t.out.startswith(b'? '), \
+        'SP %o buffer %r out %r' % (m.rw(RES), got, bytes(t.out))
+
+
+def test_sj_ttyin():
+    """--sj: .TTYIN with no key returns at once with the carry set (the SJ monitor), whatever the JSW"""
+    code = CLRM(CARRY) + EMT(0o340) + ADCM(CARRY) + EXIT
+    m, _ = run(code, opts={'sj': True}, steps=200)
+    return m.rw(CARRY) == 1, 'carry %o, ended %s' % (m.rw(CARRY), m.r[7] >= ORG + 2 * len(code) - 2)
+
+
+def test_files():
+    """.ENTER, .WRITW, .CLOSE, .LOOKUP, .READW of a file in the program's directory"""
+    d = tempfile.mkdtemp()
+    code = (MOVI(AREA, 0) + EMT(0o375)            # .ENTER chan 0
+            + MOVI(AREA + 0o20, 0) + EMT(0o375)   # .WRITW block 0
+            + MOVI(0o6 << 8, 0) + EMT(0o374)      # .CLOSE
+            + MOVI(AREA + 0o40, 0) + EMT(0o375)   # .LOOKUP chan 1
+            + STR(0, RES)                         # its size
+            + CLRM(CARRY) + MOVI(AREA + 0o60, 0) + EMT(0o375)   # .READW chan 1 into BUF+0o200
+            + ADCM(CARRY) + EXIT)
+    data = [(AREA, [0o2 << 8, DB, 1]), (AREA + 0o20, [0o11 << 8, 0, BUF, 4, 0]),
+            (AREA + 0o40, [0o1 << 8 | 1, DB]), (AREA + 0o60, [0o10 << 8 | 1, 0, BUF + 0o200, 4, 0]),
+            (DB, dblk('DK', 'TEST', 'DAT')), (BUF, [0o1111, 0o2222, 0o3333, 0o4444])]
+    m, _ = run(code, data, opts={'files': d})
+    ok = os.path.exists(os.path.join(d, 'TEST.DAT')) and m.rw(RES) == 1 and m.rw(CARRY) == 0 and \
+        [m.rw(BUF + 0o200 + 2 * i) for i in range(4)] == [0o1111, 0o2222, 0o3333, 0o4444]
+    return ok, 'files %s size %o carry %o read %s' % (os.listdir(d), m.rw(RES), m.rw(CARRY),
+                                                       [oct(m.rw(BUF + 0o200 + 2 * i)) for i in range(4)])
+
+
+def test_lookup_missing():
+    """.LOOKUP of a file that is not there: carry set, error 1 in byte 52"""
+    d = tempfile.mkdtemp()
+    code = CLRM(CARRY) + MOVI(AREA, 0) + EMT(0o375) + ADCM(CARRY) + EXIT
+    m, _ = run(code, [(AREA, [0o1 << 8, DB]), (DB, dblk('DK', 'NONE', 'DAT'))], opts={'files': d})
+    return m.rw(CARRY) == 1 and m.rb(0o52) == 1, 'carry %o error %o' % (m.rw(CARRY), m.rb(0o52))
+
+
+def test_scca():
+    """.SCCA (ctrl-c intercepted by the program): no error"""
+    code = CLRM(CARRY) + MOVI(AREA, 0) + EMT(0o375) + ADCM(CARRY) + EXIT
+    m, _ = run(code, [(AREA, [0o35 << 8, 0o3500])])
+    return m.rw(CARRY) == 0, 'carry %o' % m.rw(CARRY)
+
+
+def test_old_close_and_wait():
+    """version 1 .CLOSE (EMT 160+chan) and .WAIT (EMT 240+chan) on an open channel: no error"""
+    d = tempfile.mkdtemp()
+    open(os.path.join(d, 'TEST.DAT'), 'wb').write(bytes(512))
+    code = (MOVI(AREA, 0) + EMT(0o375) + CLRM(CARRY) + EMT(0o242) + ADCM(CARRY) + EMT(0o162) + ADCM(CARRY) + EXIT)
+    m, _ = run(code, [(AREA, [0o1 << 8 | 2, DB]), (DB, dblk('DK', 'TEST', 'DAT'))], opts={'files': d})
+    return m.rw(CARRY) == 0, 'carry %o' % m.rw(CARRY)
+
+
+TESTS = [v for k, v in sorted(globals().items()) if k.startswith('test_')]
+
+if __name__ == '__main__':
+    bad = 0
+    for t in TESTS:
+        try:
+            ok, why = t()
+        except Exception as e:
+            ok, why = False, '%s: %s' % (type(e).__name__, e)
+        bad += not ok
+        print('%s %-24s %s' % ('ok  ' if ok else 'FAIL', t.__name__[5:], '' if ok and '-v' not in sys.argv else why))
+    print('%d of %d failed' % (bad, len(TESTS)) if bad else 'all %d passed' % len(TESTS))
+    sys.exit(1 if bad else 0)
