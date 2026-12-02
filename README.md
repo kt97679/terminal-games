@@ -13,6 +13,7 @@ one bash script, as close to the original as could be made.
 | [STALK (БРОДЯГА)](stalk/) | STALK, ULPI "Голография", Ulyanovsk, 1989: RT-11, the same machines; in Russian, and in English with `-e` |
 | [Mars (МАРС)](mars/) | MARS, author unknown, known by 1988: RT-11, the same machines; in Russian |
 | [Kalah (КАЛАХ)](kalah/) | KALAH, author unknown, 1983: Pascal, RT-11, the same machines; in Russian |
+| [Patrol (ПАТРУЛЬ)](patrul/) | KOSMOS (PATRUL) by Л.В. Салихов, school 604: a real-time Star Trek, RT-11, the same machines; in Russian |
 | [Snake](snake/) | not a port: a game in C and curses, 2013 |
 
 ## Running
@@ -29,12 +30,12 @@ documentation are in [`ftp.nvg.ntnu.no/`](ftp.nvg.ntnu.no/pub/mirrors/metalab.un
 a mirror of that tape. The ports follow them closely and keep their variable names, so the two can be read side by
 side.
 
-XONIX, STALK, MARS and KALAH have no surviving source. They were rebuilt from the programs themselves, found on an RT-11
+XONIX, STALK, MARS, KALAH and PATRUL have no surviving source. They were rebuilt from the programs themselves, found on an RT-11
 disk image of the [soviet-tetris](https://github.com/corkscrewey/soviet-tetris) project. [`stalk/tools/`](stalk/tools/)
 holds what that took - a PDP-11 emulator that plays the originals, a disassembler, a model of STALK and the checks of
 `stalk.sh` against it - and a script that downloads the two programs, which are not kept here;
-[`mars/tools/`](mars/tools/) and [`kalah/tools/`](kalah/tools/) play MARS and KALAH in that emulator and the
-bash versions side by side and compare their screens.
+[`mars/tools/`](mars/tools/), [`kalah/tools/`](kalah/tools/) and [`patrul/tools/`](patrul/tools/) play MARS, KALAH
+and KOSMOS in that emulator and the bash versions side by side and compare their screens.
 
 ## License
 
