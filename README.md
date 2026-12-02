@@ -11,6 +11,7 @@ one bash script, as close to the original as could be made.
 | [Missile Command](missile/) | MISSIL, the same |
 | [Xonix](xonix/) | XONIX by I.Yu. Nikolaev, NICEVT, 1986: RT-11 on a DVK or SM-4, a 15IE-00-013 terminal |
 | [STALK (БРОДЯГА)](stalk/) | STALK, ULPI "Голография", Ulyanovsk, 1989: RT-11, the same machines; in Russian, and in English with `-e` |
+| [Mars (МАРС)](mars/) | MARS, author unknown, known by 1988: RT-11, the same machines; in Russian |
 | [Snake](snake/) | not a port: a game in C and curses, 2013 |
 
 ## Running
@@ -27,10 +28,11 @@ documentation are in [`ftp.nvg.ntnu.no/`](ftp.nvg.ntnu.no/pub/mirrors/metalab.un
 a mirror of that tape. The ports follow them closely and keep their variable names, so the two can be read side by
 side.
 
-XONIX and STALK have no surviving source. They were rebuilt from the programs themselves, found on an RT-11 disk
-image of the [soviet-tetris](https://github.com/corkscrewey/soviet-tetris) project. [`stalk/tools/`](stalk/tools/)
+XONIX, STALK and MARS have no surviving source. They were rebuilt from the programs themselves, found on an RT-11
+disk image of the [soviet-tetris](https://github.com/corkscrewey/soviet-tetris) project. [`stalk/tools/`](stalk/tools/)
 holds what that took - a PDP-11 emulator that plays the originals, a disassembler, a model of STALK and the checks of
-`stalk.sh` against it - and a script that downloads the two programs, which are not kept here.
+`stalk.sh` against it - and a script that downloads the two programs, which are not kept here;
+[`mars/tools/`](mars/tools/) plays MARS in that emulator and `mars.sh` side by side and compares their screens.
 
 ## License
 
