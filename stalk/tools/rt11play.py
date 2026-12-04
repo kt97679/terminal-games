@@ -289,6 +289,8 @@ class Machine:
         self.ww(RMON + 2, RMON + 0o1000)
         self.ww(RMON + 0o276, 0o2405)        # RT-11 version 5, release 5
         self.ww(RMON + 0o300, 0o100040)      # configuration: clock present, 50 Hz
+        for i in range(4):                   # the console's registers, for programs that drive it themselves
+            self.ww(RMON + 0o304 + 2 * i, 0o177560 + 2 * i)
         self.trpset = 0
         self.sj = sj                         # .TTYIN as under the SJ monitor: never waits
         self.files = files                   # the directory of the program's files, or None
@@ -296,8 +298,8 @@ class Machine:
         self.ips = ips
         self.count = 0
         self.t0 = time.time()
-        self.rcsr = self.xcsr = 0o200
-        self.lks = 0o200
+        self.rcsr, self.xcsr = 0o100, 0o200  # RT-11 leaves the keyboard's interrupts enabled,
+        self.lks = 0o300                     # and the clock's
         self.rbuf = 0
         self.tick = time.time()
         self.idle = 0
@@ -775,9 +777,12 @@ class Machine:
                 self.debug.close()
 
     def interrupts(self):
-        if self.rcsr & 0o100 and self.pri < 4 and self.term.ready():
+        # the keyboard's and the clock's interrupts go to a handler of the program's own in the vector; RT-11's
+        # own handlers are the EMTs here, and its vectors are 0
+        mem = self.mem
+        if self.rcsr & 0o100 and self.pri < 4 and (mem[0o60] | mem[0o61]) and self.term.ready():
             self.trap(0o60)
-        elif self.clock() and self.lks & 0o100 and self.pri < 6:
+        elif self.clock() and self.lks & 0o100 and self.pri < 6 and (mem[0o100] | mem[0o101]):
             self.trap(0o100)
 
     def step(self):
@@ -991,8 +996,9 @@ class Machine:
         if op < 0o400 and not byte:
             if op == 0:                      # HALT
                 raise Halt(f'HALT at {(r[7] - 2) & 0xffff:06o}')
-            if op == 1:                      # WAIT
+            if op == 1:                      # WAIT: for an interrupt
                 time.sleep(0.005)
+                self.interrupts()
                 return
             if op in (2, 6):                 # RTI RTT
                 r[7] = self.pop()

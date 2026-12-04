@@ -202,6 +202,30 @@ def test_old_close_and_wait():
     return m.rw(CARRY) == 0, 'carry %o' % m.rw(CARRY)
 
 
+def test_console_registers():
+    """the monitor's fixed offsets 304-312 hold the console's registers (Pajitnov's TETRIS of 1985 writes to them)"""
+    code = [0o013700, 0o54, 0o016001, 0o310] + STR(1, RES) + EXIT       # MOV @#54,R0; MOV 310(R0),R1
+    m, _ = run(code)
+    return m.rw(RES) == 0o177564, 'TTPS %o' % m.rw(RES)
+
+
+def test_own_keyboard_handler():
+    """a handler of its own in vector 60 gets the keys after WAIT, with no interrupt enable set (WALL)"""
+    H = 0o2400
+    code = MOVIM(H, 0o60) + CLRM(0o62) + CLRM(RES) + [0o000001] + EXIT     # WAIT
+    m, _ = run(code, [(H, [0o113737, 0o177562, RES, 0o000002])], keys=b'A')  # MOVB @#177562,@#RES; RTI
+    return m.rw(RES) == 0o101, 'key %o' % m.rw(RES)
+
+
+def test_keyboard_interrupts_disabled():
+    """a handler of its own, the keyboard's interrupts disabled (XONIX does so): it polls, no interrupt comes"""
+    H = 0o2400
+    code = (MOVIM(H, 0o60) + CLRM(0o62) + [0o042737, 0o100, 0o177560] + CLRM(RES)    # BIC #100,@#177560
+            + [0o000001] + EXIT)
+    m, term = run(code, [(H, [0o113737, 0o177562, RES, 0o000002])], keys=b'A')
+    return m.rw(RES) == 0 and term.keys == [0o101], 'key %o, left %r' % (m.rw(RES), term.keys)
+
+
 TESTS = [v for k, v in sorted(globals().items()) if k.startswith('test_')]
 
 if __name__ == '__main__':
