@@ -3,7 +3,7 @@
 # Copyright (c) 2026 Kirill Timofeev
 """playtest.py - kalah.sh as a player meets it, in a pseudo-terminal: -h, a small terminal, Cyrillic
 and Latin answers, a line erased with backspace, a move against the machine, a wrong move, Ctrl-Z
-and fg (the screen drawn again), -w at the end of a game, Ctrl-C, the terminal left as it was.
+and fg (the screen drawn again), the key after a game (and -n), Ctrl-C, the terminal left as it was.
 
 usage: playtest.py      (needs pyte; the exit status is 0 when every check passes)
 """
@@ -46,7 +46,7 @@ def check(name, ok, info=''):
 
 # 1. -h, and a terminal too small
 p = subprocess.run(['bash', SH, '-h'], capture_output=True, text=True)
-check('-h prints the options', p.returncode == 0 and '-w' in p.stdout and '-o' in p.stdout)
+check('-h prints the options', p.returncode == 0 and '-n' in p.stdout and '-o' in p.stdout)
 t = Terminal(['bash', SH], cols=79, rows=24, tag='kalah-small')
 code = t.wait_exit(5)
 check('a 79x24 terminal is refused', 'at least 80x24' in screen(t) and t.exit_code() == 1)
@@ -107,8 +107,8 @@ t.send('exit\r')
 t.wait_exit(5)
 t.cleanup()
 
-# 5. -w: the end of a game waits for a key (the machine against itself, depth 1)
-t = Terminal(['bash', SH, '-w'], tag='kalah-wait')
+# 5. the end of a game waits for a key (the machine against itself, depth 1)
+t = Terminal(['bash', SH], tag='kalah-wait')
 for a in ('M', '1', 'M', '1', 'A'):
     wait_text(t, r'[-?] *$', 10)
     send(t, a + '\r')
@@ -118,10 +118,25 @@ end = time.time() + 120
 while time.time() < end and not ended:
     t.pump(0.2)
     ended = t.quiet_for() > 3 and 'КАЛАХ A' in screen(t)
-held = 'КАЛАХ A' in screen(t) and 'ИГРАЕТ' not in screen(t)
+last = screen(t)
+held = 'КАЛАХ A' in last and 'ИГРАЕТ' not in last
 send(t, ' ')
-check('-w: the last board stays until a key', ended and held)
+check('the last board stays until a key, and says so', ended and held and 'НАЖМИТЕ ЛЮБУЮ КЛАВИШУ' in last)
 check('then the next game', wait_text(t, 'КТО ИГРАЕТ ЗА A', 5))
+send(t, '\x03')
+t.wait_exit(5)
+t.cleanup()
+
+# 6. -n: the next game a second later, as in the original
+t = Terminal(['bash', SH, '-n'], tag='kalah-nowait')
+for a in ('M', '1', 'M', '1', 'A'):
+    wait_text(t, r'[-?] *$', 10)
+    send(t, a + '\r')
+    run(t, 0.3)
+wait_text(t, 'КАЛАХ B', 10)
+t0 = time.time()
+again = wait_text(t, r'КТО ИГРАЕТ ЗА A', 120)
+check('-n: the questions come again without a key', again and time.time() - t0 > 3, '%.0f s' % (time.time() - t0))
 send(t, '\x03')
 t.wait_exit(5)
 t.cleanup()

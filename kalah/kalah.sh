@@ -25,30 +25,30 @@
 # DVK, five at 4, half a minute at 5, and so on; it takes the same time here.
 # Answer the questions with a letter and Enter: М (or M) - machine, Ч (or ^)
 # - person; A or B goes first (Cyrillic В is not B for the program, Б is).
-# A move is the number of a pit, 1-6, and Enter. The program never ends: a new
-# game begins a second after the last one, as in the original (-w waits for a
-# key). Ctrl-C quits.
+# A move is the number of a pit, 1-6, and Enter. The program never ends: after
+# a game it waits for a key and begins the next one (the original began it a
+# second later, which -n does). Ctrl-C quits.
 
 set -u
 export LC_ALL=C # bytes: the texts are UTF-8, input is decoded here
 
 usage() {
-    echo "usage: $0 [-o] [-w] [-b baud] [-h]"
+    echo "usage: $0 [-o] [-n] [-b baud] [-h]"
     echo "  -o       original characters of the 15IE-00-013 terminal: | was shown as Э,"
     echo "           small Latin letters as Cyrillic ones"
-    echo "  -w       wait for a key after a game (the original showed the end for a second)"
+    echo "  -n       no key after a game: the next one begins a second later, as in the original"
     echo "  -b baud  speed of the emulated terminal line, 4800 by default"
     echo "answers: М or M - machine, Ч or ^ - person, then A or B; a move: 1-6; ctrl-c quits"
     exit 0
 }
 
 use_original=false
-wait_end=false
+wait_end=true
 declare -i BAUD=4800
-while getopts ":owb:h" opt; do
+while getopts ":onb:h" opt; do
     case $opt in
         o) use_original=true ;;
-        w) wait_end=true ;;
+        n) wait_end=false ;;
         b) [[ $OPTARG =~ ^[0-9]+$ ]] && ((OPTARG >= 300 && OPTARG <= 1000000)) || usage
            BAUD=$OPTARG ;;
         *) usage ;;
@@ -66,6 +66,7 @@ T_WHO='КТО ИГРАЕТ ЗА ' T_WHAT='? (М-МАШИНА,Ч-ЧЕЛОВЕК)-
 T_DEPTH='ГЛУБИНА ПРОСМОТРА ДЛЯ ' T_FIRST='КТО ХОДИТ ПЕРВЫЙ А ИЛИ В ?'
 T_KALAH='КАЛАХ ' T_MOVES='ХОДИТ '
 T_BAD='Bad integer'
+T_PRESS='НАЖМИТЕ ЛЮБУЮ КЛАВИШУ'
 $use_original && T_BAD='BАД ИНТЕГЕР'
 # KOI-7 N2: codes 140-176 are capital Cyrillic letters, and 100-136 small ones after SO
 KOI7=(Ю А Б Ц Д Е Ф Г Х И Й К Л М Н О П Я Р С Т У Ж В Ь Ы З Ш Э Щ Ч)
@@ -599,10 +600,13 @@ game() {
         marker E
         ((++GAMES >= ${KALAH_GAMES:-0} && ${KALAH_GAMES:-0} > 0)) && exit 0
         delay 47
-        if $wait_end && [[ $TEST != 1 ]]; then
+        if $wait_end && [[ $TEST != 1 ]]; then # not in the original: it went on to the questions
             local k
+            at 1 30; text "$T_PRESS"
+            flush
             while read -t 0 && IFS= read -r -n1 -d '' k; do :; done
             IFS= read -r -n1 -d '' k
+            resync
         fi
     done
 }

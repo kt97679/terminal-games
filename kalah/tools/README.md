@@ -13,7 +13,7 @@ downloads the soviet-tetris disks and takes `KALAH.SAV` out of `games.dsk`, chec
 | `kalahorig.py` | runs `KALAH.SAV` in rt11play's PDP-11 with a list of lines typed, and records the screen at every line the program waits for (its `.TTYIN` at 20706), before every move (the main loop at 12566) and at the end of every game (12652) |
 | `compare.py` | types the same lines into `kalahorig.py` and `kalah.sh -o` (with `KALAH_TEST=1`, see the top of `kalah.sh`) and compares every screen; `--random N` makes N random sessions: who plays each side, the depths (`--depth`, 3 by default), who goes first, and a person's moves, wrong ones among them; `--games G` plays G games in a session |
 | `timing.py` | the machine against itself at the given depths, in real time: the original in rt11play.py (a DVK's 500000 instructions a second, a 4800 baud line) and `kalah.sh`, side by side |
-| `playtest.py` | `kalah.sh` in a pseudo-terminal as a player meets it: `-h`, a small terminal, Cyrillic and Latin answers, backspace, a game against the machine, a wrong move, Ctrl-Z and `fg`, `-w`, Ctrl-C, the terminal left as it was |
+| `playtest.py` | `kalah.sh` in a pseudo-terminal as a player meets it: `-h`, a small terminal, Cyrillic and Latin answers, backspace, a game against the machine, a wrong move, Ctrl-Z and `fg`, the key after a game and `-n`, Ctrl-C, the terminal left as it was |
 
     python3 kalah/tools/compare.py -v Ч М 2 A 3 4 5 1 2 6
     python3 kalah/tools/compare.py --random 40 --depth 3

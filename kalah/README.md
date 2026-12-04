@@ -43,7 +43,7 @@ It needs bash 4 or newer and a UTF-8 terminal of at least 80×24.
 | Option | |
 |---|---|
 | `-o` | the characters of the 15IE-00-013 terminal: the walls `|` as `Э`, «Bad integer» as `BАД ИНТЕГЕР`, Latin letters typed after a Cyrillic question as small Cyrillic ones |
-| `-w` | wait for a key when a game is over (the original showed the end for less than a second) |
+| `-n` | no key when a game is over: the next one begins a second later, as in the original |
 | `-b BAUD` | the speed of the emulated terminal line, 4800 by default |
 | `-h` | the options |
 
@@ -66,8 +66,10 @@ first: `A` or `B`. Every answer ends with Enter, and a wrong answer brings the q
 or 2 is quick and weak; depth 3 took about a second a move on the DVK, 4 about five, 5 half a minute, 6 a few minutes,
 and so it is here. A person's move is the number of a pit with seeds, and Enter.
 
-There is no message at the end: the last board stays for a moment and the questions of the next game come. The
-program never ends; Ctrl-C quits. Ctrl-Z suspends it, and `fg` draws the screen again.
+When a game is over, «НАЖМИТЕ ЛЮБУЮ КЛАВИШУ» (press any key) comes above the board, and a key begins the next one.
+That is this version's: the original had no message - the last board stayed for less than a second and the
+questions of the next game came (`-n` does that). The program never ends; Ctrl-C quits. Ctrl-Z suspends it, and `fg`
+draws the screen again.
 
 As in the original, the keyboard is the KOI-7 one of the terminal: Latin letters are capitals, and a Cyrillic letter
 is the Latin key it shared. So `Б` answers B as well as `B` does, but `В` (the key of `W`) does not, although the
@@ -106,8 +108,14 @@ The game is a Pascal program; the notes here are its addresses in `KALAH.SAV`.
 
 ## Other editions
 
-The disk of Symbol Games (`rt11_symbol_games.dsk`) has another `KALAH.SAV`, dated 1985: the same program with the
-evaluation rewritten in integers - `500 K + 8650 mod (37 - K) + (-2000 mod S)` for each side, `mod` where the
-division was meant, and -4 instead of -40 - and with one damaged instruction (016776 for 016676, at 10244) that makes
-the loop moving the last seeds to a kalah run zero times: the game ends with seeds left in the pits, and the
-machine counts such an end as a draw unless a kalah already has more than 36. The 1983 program is the one ported here.
+The program is known in two builds of 1983 and a damaged copy of one of them:
+
+- `KALAH.SAV` of games.dsk, of 7 September 1983, the one ported here: its evaluation is in the floating point of the
+  FIS instructions, which the SM-4 had and the DVK's К1801ВМ1 had not.
+- `KALAH.SAV` of `rk6.dsk` in [kotofay337/pdp11games](https://github.com/kotofay337/pdp11games), of 3 October 1983:
+  the same program with the evaluation rewritten in integers - `500 K + 8650 mod (37 - K) + (-2000 mod S)` for each
+  side, `mod` where the division was meant, and -4 instead of -40. Its machine plays worse.
+- `KALAH.SAV` of the disk of Symbol Games (`rt11_symbol_games.dsk`), dated 1985: that integer build with one bit
+  damaged - 016776 for 016676 at 10244 - which makes the loop moving the last seeds to a kalah run zero times: the
+  game ends with seeds left in the pits, and the machine counts such an end as a draw unless a kalah already has more
+  than 36.
