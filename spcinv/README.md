@@ -67,7 +67,9 @@ fires missiles `!` from behind six barriers, which bombs and missiles wear away 
 out as they come down on them. An invader is worth 30 points in the top row down to 5 in the bottom one; a spaceship
 crossing the top, 50 to 200, and 200 more for a fast one `=*>>>`. The fewer invaders are left in the row that moves,
 the faster they march. Each base hit costs one of the three; a new one waits at the left in its hangar until you
-move it out (or for 120 ticks). Shoot a whole wave and the next comes, with more bombs and more fast ones - and one
+move it out (or for 120 ticks). In its hangar, and in the first columns out of it, the base does not fire: Space
+only stops it there. Missiles fly one at a time at Expert, two at Intermediate, three at Beginner, a short while
+apart; one fired from under a barrier hits the barrier. Shoot a whole wave and the next comes, with more bombs and more fast ones - and one
 more base.
 
 ## How close to the original
@@ -78,9 +80,11 @@ the clock as it started), and its ways - a missile cleaning the smoke of an expl
 itself for that tick; from the third wave on every chance of a bomb is taken (its mask shifted to nothing - "NEVER
 GETS TO ZERO", says the comment, but it does); the top row always drops fast bombs.
 
-The time is the original's too: the game moves at the clock's ticks, at most one a tick, and each tick's output goes
-out through a 4800-baud line with RT-11's 64-character buffer: when a tick has more to print than the buffer takes,
-the program waits for the line, as it did. Keys typed meanwhile wait too.
+The time is the original's too: the game moves at the clock's ticks, at most one a tick, and its output goes out
+through a 4800-baud line with RT-11's 64-character buffer - on the screen a few characters at a time, as the line
+sent them, not a tick's output at once. When a tick has more to print than the buffer takes, the program waits for
+the line, as it did; keys typed meanwhile wait too, and are taken at the next pass of its loop. Side by side with
+the original in `rt11play.py` at 4800 baud, the base goes as far and stops as late after Space.
 
 Not as the original: today's arrows are taken for `,` `.` Space and a stop (the original took Esc as the end); small
 letters are taken as capitals, as the 15IE-00-013's KOI-7 N2 keyboard sent them; an empty answer to the level is

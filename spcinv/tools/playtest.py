@@ -68,7 +68,11 @@ send(t, 'x\r', 0.5)
 check('a wrong answer: asked again', screen(t).count('Beginner, Intermediate, or Expert?') == 2)
 send(t, 'b\r', 0.5)
 check('b (as the N2 keyboard\'s B): the instructions', 'Insert quarter in nearest programmer' in screen(t))
-send(t, '\r', 1.0)
+send(t, '\r', 0.0)
+end = time.time() + 2          # (not longer: a bomb may hit a barrier soon)
+while time.time() < end and not (score(t) and t.lines()[22].count('#####') == 6):
+    t.pump(0.005)
+run(t, 0.05)
 check('Return: the game\'s screen', score(t) == (3, 0, 0) and 'SPACE INVADERS!' in t.lines()[1], str(score(t)))
 check('six rows of eight invaders', sum(l.count('-O-') for l in t.lines()) == 48)
 check('the barriers', t.lines()[21].count('#####') == 6 and t.lines()[22].count('#####') == 6)
@@ -124,6 +128,42 @@ while time.time() < t0 + 10 and sum(l.count('-O-') for l in t.lines()) < 48:
 took, want = time.time() - t0, (first - 64) * 10 / 4800
 check('4800 baud: the first screen in %.1f s (%d characters)' % (want, first), abs(took - want) < 0.25 * want + 0.2,
       '%.2f s' % took)
+
+
+def watch(t, secs, every=None):
+    """pumps the terminal often for secs; every(t) after each pump"""
+    end = time.time() + secs
+    while time.time() < end:
+        t.pump(0.003)
+        if every:
+            every(t)
+
+
+n0 = len(t.chunks)
+watch(t, 2.0)                    # the invaders marching: the line busy all the time
+ch = t.chunks[n0:]
+sizes = sorted(len(c[1]) for c in ch)
+gaps = sorted(b[0] - a[0] for a, b in zip(ch, ch[1:]))
+check('4800 baud: the screen changes a few characters at a time', len(ch) > 100 and sizes[len(sizes) // 2] <= 12
+      and gaps[len(gaps) * 99 // 100] < 0.03, '%d pieces, half up to %d bytes, 99%% of the pauses up to %.0f ms' %
+      (len(ch), sizes[len(sizes) // 2], 1000 * gaps[len(gaps) * 99 // 100]))
+os.write(t.fd, b'.')
+end = time.time() + 5
+while time.time() < end and base(t) < 10:
+    watch(t, 0.01)
+os.write(t.fd, b' ')             # while the line is busy
+watch(t, 0.7)
+b1 = base(t)
+watch(t, 0.7)
+check('4800 baud: . moves the base, Space stops it', b1 >= 10 and base(t) == b1, '%d %d' % (b1, base(t)))
+gun, seen = b1 + 2, []
+above = ''.join(t.lines()[r][gun] for r in (21, 22))
+for i in range(3):
+    os.write(t.fd, b' ')
+    watch(t, 1.0, lambda t: seen.append('!' in screen(t)))
+hit = ''.join(t.lines()[r][gun] for r in (21, 22))
+check('4800 baud: Space fires (a missile, or the barrier above hit)', any(seen) or (hit != above and '#' in above),
+      '%r -> %r' % (above, hit))
 t.send('\x03')
 t.wait_exit(5)
 t.cleanup()

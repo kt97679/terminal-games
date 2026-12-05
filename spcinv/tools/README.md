@@ -11,7 +11,7 @@ disk) and `human.py` (the pseudo-terminal).
 | `spcorig.py` | runs `SPCINV.SAV` in `rt11play.py`'s PDP-11 on a script, as `spcinv.sh`'s test mode runs (`SPCINV_TEST=1`, see the top of `spcinv.sh`): the clock (`.GTIM`) one tick later at every reading, so that every pass of the program's loop is a tick; `.TTYIN` and `.TTINR` from the script; the output as the VT52 got it, `\037` at every reading of the clock. With a player (`bot.py`) the keys are the player's, written down as a script |
 | `bot.py` | a player: it reads the screen (the original's output on a pyte screen), goes under an invader of the lowest row, now and then under the spaceship, steps away from a bomb above it, fires; after a game it plays again a few times |
 | `compare.py` | the same script to both, the outputs compared byte for byte. `--random N`: random scripts - a level (a wrong answer now and then), the clock and the highest score at random, keys at random ticks (mostly Space, `,` and `.`; Q, another key, Esc with Return or Esc after it), Return now and then for a game that is over; `--bot`: `bot.py` plays the original, its keys then go to `spcinv.sh`; counts what the games went through (waves, spaceships hit, bases lost, ...) |
-| `playtest.py` | `spcinv.sh` as a player meets it: `-h`, wrong options, a small terminal, the level asked (again after a wrong answer), the instructions, the screen of a game, the base by `,` `.` and the arrows, a missile, an invader shot, Esc and Return, Esc and Esc, the highest score kept and read again, the first screen's time at 4800 baud against the line's, Ctrl-Z and `fg`, Ctrl-C |
+| `playtest.py` | `spcinv.sh` as a player meets it: `-h`, wrong options, a small terminal, the level asked (again after a wrong answer), the instructions, the screen of a game, the base by `,` `.` and the arrows, a missile, an invader shot, Esc and Return, Esc and Esc, the highest score kept and read again; at 4800 baud the first screen's time against the line's, the screen changing a few characters at a time, `.` and Space (stopping and firing) while the line is busy; Ctrl-Z and `fg`, Ctrl-C |
 
     sh spcinv/tools/fetch.sh
     python3 spcinv/tools/compare.py --random 20
@@ -31,5 +31,15 @@ All the same, byte for byte and tick for tick:
 - a game of 30000 ticks with the base in its hangar: the invaders down to the bottom line (row 23), the barriers
   wiped.
 
-`playtest.py`: all its 25 checks. Found by the first comparison: an assignment with spaces in its subscript
+`playtest.py`: all its 28 checks. Found by the first comparison: an assignment with spaces in its subscript
 (`x=INV[k * 8 + r1]`) - bash took `*` for the files of the folder and ran one; fixed with `((...))`.
+
+Found by playing at 4800 baud (the first version passed the checks above, which run the line as fast as it goes):
+Space did nothing while the line was busy - the script, behind the clock, looked for a key with a timeout of a
+microsecond, and bash's `read` gives up on so short a timeout before it reads a key that is there; and the screen
+moved in jerks - a tick's output went to the terminal at once, then the script waited for the line. Now the output
+goes out as the line sends it, and keys are never read with `read -t`: on a terminal bash's timed `read` loses a key
+that comes as the time runs out - about one in twenty, polling as this game polls (3000 keys typed into such a loop
+in a pseudo-terminal: 133 lost; with `read -t 0` and a plain `read`: none). The same probe against the original in
+`rt11play.py`: the first screen in the same 1.8 s, the base as far right after the same time, and after Space it
+stops in the same column.

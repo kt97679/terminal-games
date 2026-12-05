@@ -10,7 +10,7 @@
 # It came to Soviet PDP-11 clones: SPCINV.SAV, its VT52 build, is on the disk images rk6.dsk and
 # rt11_symbol_games.dsk, and the second has its source, SPCINV.MAC. This version is that source
 # routine by routine, with its names; the screen goes out as the original's did, a tick's
-# output at a time, through the same 4800-baud line.
+# output at a time, through the same 4800-baud line and as fast as the line sent it.
 #
 # Six rows of eight invaders march and drop bombs; your base fires up at them from behind six
 # barriers. 30 points for the top row down to 5 for the bottom one, 50-200 for a spaceship (200
@@ -585,16 +585,56 @@ gtim_tick() { # COMMON's check: the clock past CLOCK - a tick, and CLOCK one fur
 }
 
 out() { # the program's output: to the VT52 (a test) or through the line to today's terminal
+    local -i i t
     if [[ $TEST == 1 ]]; then
         printf '%s' "$1"
         return
     fi
     vt52 "$1"
-    printf '%s' "$ANSI"
-    ((CT)) || return 0
+    if ((CT == 0)); then
+        printf '%s' "${U_TEXT[@]}"
+        return 0
+    fi
+    now_us                                         # each piece goes when the line has sent it
+    ((t = LF > NOW ? LF : NOW))
+    for ((i = 0; i < ${#U_TEXT[@]}; i++)); do
+        ((t += U_LEN[i] * CT, Q_DUE[QT] = t))
+        Q_TEXT[QT++]=${U_TEXT[i]}
+    done
+    LF=t
+    line_wait $((LF - 64 * CT))                    # RT-11's buffer full: the program waits for the line
+    return 0
+}
+
+# the line: what the program printed goes out a piece at a time, as the line would have sent it
+declare -a Q_TEXT=() U_TEXT=()
+declare -ia Q_DUE=() U_LEN=()
+declare -i QH=0 QT=0
+
+flush_line() { # what the line has sent by now (NOW is now after it)
+    local s=''
     now_us
-    ((LF = (LF > NOW ? LF : NOW) + ${#1} * CT, MT = LF - 64 * CT))
-    ((MT > NOW)) && snore_us $((MT - NOW))     # RT-11's buffer full: the program waits for the line
+    while ((QH < QT && Q_DUE[QH] <= NOW)); do s+=${Q_TEXT[QH++]}; done
+    [[ -n $s ]] && printf '%s' "$s"
+    ((QH == QT && QH)) && { Q_TEXT=() Q_DUE=() QH=0 QT=0; }
+    return 0
+}
+
+line_wait() { # line_wait TIME: the program waits till then (microseconds), the line sending meanwhile
+    local -i d
+    while :; do
+        flush_line
+        ((NOW >= $1)) && return 0
+        ((d = $1 - NOW))
+        ((QH < QT && Q_DUE[QH] - NOW < d)) && ((d = Q_DUE[QH] - NOW))
+        snore_us $((d < 1000 ? 1000 : d))
+    done
+}
+
+line_drop() { # Ctrl-Z, the end: what the line has not sent yet goes at once
+    flush_line
+    ((QH < QT)) && printf '%s' "${Q_TEXT[@]:QH}"
+    Q_TEXT=() Q_DUE=() QH=0 QT=0
     return 0
 }
 
@@ -606,6 +646,7 @@ ttyin() { # .TTYIN: waits for a character
     if [[ $MODE == line ]]; then
         while [[ -z $LINE_BUF ]]; do
             local l
+            line_wait $LF                          # the question all out first
             IFS= read -r l || exit 0
             LINE_BUF=$l$'\r\n'
         done
@@ -613,7 +654,13 @@ ttyin() { # .TTYIN: waits for a character
         [[ $KEY == [a-z] ]] && KEY=${KEY^}          # the N2 keyboard sends capitals
         return
     fi
-    while ! read_key 3600; do :; done
+    local -i d
+    while :; do                                    # a key, the line sending meanwhile
+        flush_line
+        key_there && { read_key; return 0; }
+        ((d = QH < QT ? Q_DUE[QH] - NOW : 20000, d > 20000 && (d = 20000), d < 500 && (d = 500)))
+        snore_us $d
+    done
 }
 LINE_BUF='' MODE=line
 
@@ -633,10 +680,16 @@ poll() { # .TTINR in the loop: a key if one is there, at once
         done
         return 1
     fi
-    local -i wait
-    now_us                                         # a key, or the next tick
-    ((wait = T0 + ((NEXT_ABS - TICKS) * 1000000 + HZ - 1) / HZ - NOW, wait < 1 && (wait = 1)))
-    read_key_us $wait
+    local -i next d
+    ((next = T0 + ((NEXT_ABS - TICKS) * 1000000 + HZ - 1) / HZ)) # the next tick
+    while :; do
+        flush_line
+        key_there && { read_key; return 0; }       # a key typed: taken at once, even behind time
+        ((NOW >= next)) && return 1
+        ((d = next - NOW, d > 3000 && (d = 3000)))
+        ((QH < QT && Q_DUE[QH] - NOW < d)) && ((d = Q_DUE[QH] - NOW))
+        snore_us $((d < 500 ? 500 : d))
+    done
 }
 
 script_key() { # the next "k c" of the script into KEY ("t" ones before it dropped)
@@ -648,23 +701,33 @@ script_key() { # the next "k c" of the script into KEY ("t" ones before it dropp
     printf -v KEY "\\x$(printf %02x ${it[1]})"
 }
 
-read_key_us() { # read_key_us MICROSECONDS: KEY, 1 if none came
-    local -i us=$1
-    local t
-    printf -v t '%d.%06d' $((us / 1000000)) $((us % 1000000))
-    read_key "$t"
+# The keyboard. bash's read -t on a terminal loses a key now and then (one in twenty or so, when the time runs out
+# as the key comes), so it is never used on it: read -t 0 says whether a key is there, read takes it, and the
+# waiting is done in short sleeps.
+key_there() { # is a key waiting?
+    read -t 0 <&0
 }
 
-read_key() { # read_key SECONDS: KEY as the program would have it; arrows as , . Space and a stop
+key_within_us() { # key_within_us MICROSECONDS: 0 as soon as a key is there, 1 if none came in that time
+    local -i end d
+    now_us
+    ((end = NOW + $1))
+    while ! key_there; do
+        now_us
+        ((NOW >= end)) && return 1
+        ((d = end - NOW, d > 3000 && (d = 3000)))
+        snore_us $d
+    done
+}
+
+read_key() { # a key that is there: KEY as the program would have it; arrows as , . Space and a stop
     local k k2 seq=''
-    local -i st
-    IFS= read -rsn1 -d '' -t "$1" k
-    st=$?
-    ((st == 0)) || { ((st > 128)) && return 1; exit 0; } # no key in time; or no terminal left: the end
+    IFS= read -rsn1 -d '' k || exit 0             # no terminal left: the end
     if [[ $k == $'\e' ]]; then
-        if IFS= read -rsn1 -d '' -t 0.02 k2; then
+        if key_within_us 20000; then
+            IFS= read -rsn1 -d '' k2 || exit 0
             if [[ $k2 == [[O] ]]; then
-                while IFS= read -rsn1 -d '' -t 0.02 k; do seq+=$k; [[ $k == [A-Za-z~] ]] && break; done
+                while key_within_us 20000 && IFS= read -rsn1 -d '' k; do seq+=$k; [[ $k == [A-Za-z~] ]] && break; done
                 case $seq in
                     *D) KEY=, ;;
                     *C) KEY=. ;;
@@ -695,14 +758,14 @@ declare -a SCREEN=()
 declare -i CR=0 CC=0
 clear_shadow() { local -i r; local s; printf -v s '%80s' ''; for ((r = 0; r < 24; r++)); do SCREEN[r]=$s; done; }
 
-vt52() { # VT52 codes in $1 to today's ANSI in ANSI, the shadow screen kept
-    local s=$1 run c
-    local -i n
-    ANSI=''
+vt52() { # VT52 codes in $1 to today's ANSI: U_TEXT[i] - a piece, U_LEN[i] - its characters on the line; the
+    local s=$1 run c a # shadow screen kept
+    local -i n k
+    U_TEXT=() U_LEN=()
     while [[ -n $s ]]; do
         run=${s%%[$'\e\b\n\r\a\x04']*}
         if [[ -n $run ]]; then
-            ANSI+=$run
+            for ((k = 0; k < ${#run}; k += 4)); do U_TEXT+=("${run:k:4}") U_LEN+=(${#U_TEXT[-1]}); done
             n=${#run}
             ((CC + n > 80)) && n=80-CC
             ((n > 0)) && SCREEN[CR]=${SCREEN[CR]:0:CC}${run:0:n}${SCREEN[CR]:CC+n}
@@ -711,28 +774,29 @@ vt52() { # VT52 codes in $1 to today's ANSI in ANSI, the shadow screen kept
             continue
         fi
         c=${s:0:1} s=${s:1}
+        a='' n=1
         case $c in
             $'\e')
-                c=${s:0:1} s=${s:1}
+                c=${s:0:1} s=${s:1} n=2
                 case $c in
                     Y)  printf -v n '%d' "'${s:0:1}"; CR=n-32
                         printf -v n '%d' "'${s:1:1}"; CC=n-32
                         ((CR < 0)) && CR=0; ((CR > 23)) && CR=23
                         ((CC < 0)) && CC=0; ((CC > 79)) && CC=79
-                        s=${s:2}
-                        ANSI+=$'\e['"$((CR + 1));$((CC + 1))H" ;;
-                    H) CR=0 CC=0; ANSI+=$'\e[H' ;;
-                    J) clear_from; ANSI+=$'\e[J' ;;
-                    A) ((CR > 0 && CR--)); ANSI+=$'\e[A' ;;
+                        s=${s:2} n=4
+                        a=$'\e['"$((CR + 1));$((CC + 1))H" ;;
+                    H) CR=0 CC=0 a=$'\e[H' ;;
+                    J) clear_from; a=$'\e[J' ;;
+                    A) ((CR > 0 && CR--)); a=$'\e[A' ;;
                 esac ;;
-            $'\b') ((CC > 0 && CC--)); ANSI+=$'\b' ;;
-            $'\n') ((CR < 23)) && ((CR++)); ANSI+=$'\e[B' ;;
-            $'\r') CC=0; ANSI+=$'\r' ;;
-            $'\a') ANSI+=$'\a' ;;
+            $'\b') ((CC > 0 && CC--)); a=$'\b' ;;
+            $'\n') ((CR < 23)) && ((CR++)); a=$'\e[B' ;;
+            $'\r') CC=0 a=$'\r' ;;
+            $'\a') a=$'\a' ;;
         esac
+        U_TEXT+=("$a") U_LEN+=($n)
     done
 }
-ANSI=''
 
 clear_from() { # ESC J: from the cursor to the end of the screen
     local -i r
@@ -764,6 +828,7 @@ snore_us() { # sleeps $1 microseconds
 }
 
 on_suspend() {
+    line_drop
     printf '\e[24;1H\r\n'
     stty $stty_g
     trap - TSTP
@@ -773,11 +838,14 @@ on_suspend() {
 on_resume() { # (IFS may be read's empty one: a trap runs inside it)
     local IFS=$' \t\n'
     [[ $MODE == special ]] && stty -echo -icanon -iexten
+    Q_TEXT=() Q_DUE=() QH=0 QT=0                   # the screen as it is to be, at once
+    now_us; LF=NOW
     redraw
     trap on_suspend TSTP
 }
 
 at_exit() {
+    line_drop
     printf '\e[0m\e[24;1H\r\n'
     stty $stty_g 2>/dev/null
 }
