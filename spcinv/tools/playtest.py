@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
+"""playtest.py - spcinv.sh as a player meets it, in a pseudo-terminal: -h and wrong options, a terminal too small,
+the level asked (again after a wrong answer, small letters taken), the instructions, the screen of a game, the base
+moved by , . and the arrows, a missile fired, an invader shot (the score), Esc and the question, Return - a new game,
+Esc - the end, the highest score kept and shown, Ctrl-Z and fg, Ctrl-C, the terminal as it was.
+
+usage: playtest.py      (needs pyte)
+"""
+import os, re, subprocess, sys, tempfile, time
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'stalk', 'tools'))
+from human import Terminal
+
+SH = os.environ.get('SPCINV_SH', os.path.join(HERE, '..', 'spcinv.sh'))
+HOME = tempfile.mkdtemp(prefix='spcinv-home-')
+ENV = {'HOME': HOME}
+results = []
+
+
+def run(t, secs):
+    end = time.time() + secs
+    while time.time() < end:
+        t.pump(0.02)
+
+
+def screen(t):
+    return '\n'.join(l.rstrip() for l in t.lines())
+
+
+def send(t, s, secs=0.3):
+    os.write(t.fd, s.encode())
+    run(t, secs)
+
+
+def check(name, ok, info=''):
+    results.append(bool(ok))
+    print('%s %-52s %s' % ('ok  ' if ok else 'FAIL', name, info))
+
+
+def base(t):
+    """the base's column, from the bottom line"""
+    return t.lines()[23].find('-- --')
+
+
+def score(t):
+    m = re.search(r'Bases:\s+(\d+)\s+Score:\s+(\d+)\s+Highest:\s+(\d+)', t.lines()[1])
+    return tuple(int(g) for g in m.groups()) if m else None
+
+
+# 1. -h, wrong options, a small terminal
+p = subprocess.run(['bash', SH, '-h'], capture_output=True, text=True)
+check('-h prints the options and keys', p.returncode == 0 and '-b baud' in p.stdout and 'Esc' in p.stdout)
+for bad in (['-b', 'x'], ['-t', '55'], ['-z']):
+    p = subprocess.run(['bash', SH] + bad, capture_output=True, text=True)
+    check('%s is refused' % ' '.join(bad), 'usage' in p.stdout)
+t = Terminal(['bash', SH], tag='spc-small', cols=80, rows=23, env=ENV)
+t.wait_exit(5)
+check('an 80x23 terminal is refused', 'at least 80x24' in screen(t))
+t.cleanup()
+
+# 2. the level, the instructions, a game (the line as fast as it goes)
+t = Terminal(['bash', SH, '-b', '0'], tag='spc', env=ENV)
+run(t, 0.8)
+check('the level asked', 'Beginner, Intermediate, or Expert? (B/I/E):' in screen(t))
+send(t, 'x\r', 0.5)
+check('a wrong answer: asked again', screen(t).count('Beginner, Intermediate, or Expert?') == 2)
+send(t, 'b\r', 0.5)
+check('b (as the N2 keyboard\'s B): the instructions', 'Insert quarter in nearest programmer' in screen(t))
+send(t, '\r', 1.0)
+check('Return: the game\'s screen', score(t) == (3, 0, 0) and 'SPACE INVADERS!' in t.lines()[1], str(score(t)))
+check('six rows of eight invaders', sum(l.count('-O-') for l in t.lines()) == 48)
+check('the barriers', t.lines()[21].count('#####') == 6 and t.lines()[22].count('#####') == 6)
+b0 = base(t)
+send(t, '.', 0.4)
+b1 = base(t)
+check('. moves the base right, on and on', b1 > b0 + 3, '%d %d' % (b0, b1))
+send(t, ' ', 0.1)
+b2 = base(t)
+run(t, 0.3)
+check('Space stops it', base(t) == b2, '%d %d' % (b2, base(t)))
+send(t, '\x1b[D', 0.15)
+send(t, '\x1b[B', 0.1)
+check('the left arrow moves it left, the down arrow stops it', base(t) < b2, '%d %d' % (b2, base(t)))
+# under the first column (missile x = base + 2 in [11, 15], 1-based): the base's '-' at 0-based base(t)
+while base(t) + 1 < 10:
+    send(t, '.', 0.03)
+    send(t, 'x', 0.02)
+while base(t) + 1 > 12:
+    send(t, ',', 0.03)
+    send(t, 'x', 0.02)
+send(t, ' ', 0.05)
+check('Space fires: a missile', '!' in screen(t))
+end = time.time() + 6
+while time.time() < end and (score(t) or (0, 0))[1] == 0:
+    run(t, 0.2)
+    send(t, ' ', 0.05)
+check('an invader shot: the score', (score(t) or (0, 0))[1] > 0, str(score(t)))
+got = score(t)[1] if score(t) else 0
+send(t, '\x1b', 0.6)
+check('Esc: the question', 'Press RETURN to play again, ESC to quit:' in t.lines()[23])
+send(t, '\r', 1.0)
+check('Return: a new game, the highest score kept', score(t) == (3, 0, got), str(score(t)))
+send(t, '\x1b', 0.5)
+send(t, '\x1b', 0.8)
+t.wait_exit(5)
+check('Esc, Esc: the end, the screen cleared', t.exit_code() == 0 and screen(t).strip() == '')
+check('the terminal is as it was', t.terminal_restored())
+high = open(os.path.join(HOME, '.spcinv')).read().strip() if os.path.exists(os.path.join(HOME, '.spcinv')) else ''
+check('the highest score kept in ~/.spcinv', high == str(got), high)
+t.cleanup()
+
+# 3. the line of 4800 baud: the first screen takes its time, as on the DVK
+p = subprocess.run(['bash', SH], input=b'C 0\nk 69\nk 13\nk 10\ne 3\n', capture_output=True,
+                   env=dict(os.environ, SPCINV_TEST='1'))
+first = len(p.stdout.split(b'\x1f\x1f', 1)[1].split(b'\x1f')[0])   # the game's first screen, in characters
+t = Terminal(['bash', SH], tag='spc-4800', env=ENV)
+run(t, 0.5)
+send(t, 'E\r', 0.0)
+t0 = time.time()
+while time.time() < t0 + 10 and sum(l.count('-O-') for l in t.lines()) < 48:
+    run(t, 0.05)
+took, want = time.time() - t0, (first - 64) * 10 / 4800
+check('4800 baud: the first screen in %.1f s (%d characters)' % (want, first), abs(took - want) < 0.25 * want + 0.2,
+      '%.2f s' % took)
+t.send('\x03')
+t.wait_exit(5)
+t.cleanup()
+
+# 4. the highest score read again; Ctrl-Z and fg; Ctrl-C
+t = Terminal(['bash', '--norc', '-i'], tag='spc-shell', env=ENV)
+run(t, 0.5)
+t.send('bash %s -b 0\r' % SH)
+run(t, 0.8)
+send(t, 'E\r', 1.0)
+check('the highest score read again', score(t) == (3, 0, got), str(score(t)))
+before = t.lines()
+send(t, '\x1a', 0.6)
+t.send('clear; fg\r')
+run(t, 0.3)
+again = t.lines()
+check('Ctrl-Z and fg: the screen drawn again', again[1] == before[1] and sum(l.count('-O-') for l in again) == 48
+      and again[21].count('#') > 20 and again[23].find('-- --') >= 0)
+send(t, '\x03', 1.0)
+t.send('echo back$((20 + 22))\r')
+run(t, 1.0)
+check('Ctrl-C: back to the shell', 'back42' in screen(t))
+t.send('exit\r')
+t.wait_exit(5)
+t.cleanup()
+
+print('%d of %d failed' % (results.count(False), len(results)) if False in results else
+      'all %d passed' % len(results))
+sys.exit(0 if all(results) else 1)

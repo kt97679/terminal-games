@@ -1,0 +1,35 @@
+# Tools of Space Invaders
+
+They run the original `SPCINV.SAV` beside `spcinv.sh` and compare them, and play `spcinv.sh` in a pseudo-terminal.
+They need python3, [pyte](https://github.com/selectel/pyte) (`pip install pyte`) for the player and the playtest,
+and STALK's tools: [`../../stalk/tools/rt11play.py`](../../stalk/tools/) (the PDP-11 and RT-11), `rt11ls.py` (the
+disk) and `human.py` (the pseudo-terminal).
+
+| File | |
+|---|---|
+| `fetch.sh` | downloads `rk6.dsk` ([kotofay337/pdp11games](https://github.com/kotofay337/pdp11games), at the commit these tools were checked with) and takes `SPCINV.SAV` from it, checked by its SHA-256; it is not kept in the repository |
+| `spcorig.py` | runs `SPCINV.SAV` in `rt11play.py`'s PDP-11 on a script, as `spcinv.sh`'s test mode runs (`SPCINV_TEST=1`, see the top of `spcinv.sh`): the clock (`.GTIM`) one tick later at every reading, so that every pass of the program's loop is a tick; `.TTYIN` and `.TTINR` from the script; the output as the VT52 got it, `\037` at every reading of the clock. With a player (`bot.py`) the keys are the player's, written down as a script |
+| `bot.py` | a player: it reads the screen (the original's output on a pyte screen), goes under an invader of the lowest row, now and then under the spaceship, steps away from a bomb above it, fires; after a game it plays again a few times |
+| `compare.py` | the same script to both, the outputs compared byte for byte. `--random N`: random scripts - a level (a wrong answer now and then), the clock and the highest score at random, keys at random ticks (mostly Space, `,` and `.`; Q, another key, Esc with Return or Esc after it), Return now and then for a game that is over; `--bot`: `bot.py` plays the original, its keys then go to `spcinv.sh`; counts what the games went through (waves, spaceships hit, bases lost, ...) |
+| `playtest.py` | `spcinv.sh` as a player meets it: `-h`, wrong options, a small terminal, the level asked (again after a wrong answer), the instructions, the screen of a game, the base by `,` `.` and the arrows, a missile, an invader shot, Esc and Return, Esc and Esc, the highest score kept and read again, the first screen's time at 4800 baud against the line's, Ctrl-Z and `fg`, Ctrl-C |
+
+    sh spcinv/tools/fetch.sh
+    python3 spcinv/tools/compare.py --random 20
+    python3 spcinv/tools/compare.py --random 5 --bot
+    python3 spcinv/tools/playtest.py
+
+## What was checked
+
+All the same, byte for byte and tick for tick:
+
+- `compare.py --random 40 --seed 21`: 184888 ticks, 184 games, 202 screens of invaders (new games and new waves),
+  76 spaceships hit (19 fast ones), 248 bases lost.
+- `compare.py --random 40 --seed 31` (with the hangar scripts): 314464 ticks, 195 games, 213 screens of invaders,
+  60 spaceships hit (9 fast), invaders drawn on the barriers' lines 15969 times.
+- `compare.py --random 8 --bot --seed 11` (of 10; stopped for time): sessions of 1734 to 30558 ticks, the longest
+  with 21 screens of invaders - the masks of the bombs shifted to nothing and on.
+- a game of 30000 ticks with the base in its hangar: the invaders down to the bottom line (row 23), the barriers
+  wiped.
+
+`playtest.py`: all its 25 checks. Found by the first comparison: an assignment with spaces in its subscript
+(`x=INV[k * 8 + r1]`) - bash took `*` for the files of the folder and ran one; fixed with `((...))`.
