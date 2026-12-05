@@ -374,10 +374,24 @@ slide() { # the tiles of the last move on their way, then where they stopped
 }
 
 # ---------------------------------------------------------------------- the keyboard
+# key_within MS: 0 as soon as a key is waiting, 1 if none came in MS milliseconds (or the window changed). The wait
+# is short sleeps and read -t 0, not a timed read: bash's timed read on a terminal loses a key that comes just as
+# its time runs out
+key_within() {
+    local -i ms
+    for ((ms = $1; ms > 0; ms -= 20)); do
+        read -t 0 <&0 && return 0
+        ((RESIZED)) && return 1
+        snore 0.02
+    done
+    read -t 0 <&0
+}
+
 read_key() { # KEY: up down left right new quit keep yes no esc, or '' for another key
     local k k2 seq=''
     KEY=''
-    IFS= read -rsn1 -d '' -t 0.3 k || return 1
+    key_within 300 || return 1
+    IFS= read -rsn1 -d '' k || { (($? > 128)) && return 1; exit 0; } # (no terminal left: the end)
     if [[ $k == $'\e' ]]; then
         KEY=esc
         IFS= read -rsn1 -d '' -t 0.05 k2 || return 0
@@ -506,7 +520,9 @@ on_resume() { # (IFS may be read's empty one: a trap runs inside it)
     local IFS=$' \t\n'
     stty -echo -icanon -iexten
     hide_cursor
-    redraw
+    # the loop draws the screen again: this trap comes while bash's timed read (a sleep) waits, and a read or
+    # a $(...) here would make that read wait for ever, or make bash drop the rest of the trap
+    RESIZED=1
     trap on_suspend TSTP
 }
 

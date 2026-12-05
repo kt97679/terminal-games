@@ -463,6 +463,7 @@ restart_board() {
     ncol=NPRISC
     ndir=HALT
     xyprint $ncol $nrow "${NMAN[$state]}"
+    in_intro=0 # the board is set up: fg redraws it now
 }
 
 colide() {
@@ -1176,7 +1177,8 @@ intro() {
         flush_screen
         snore $delay
     }
-    in_intro=0
+    # in_intro stays 1 till restart_board has set the board up: a ctrl-z and fg in its first 2 seconds
+    # redrew a board that was not there yet (lcol unset - the game ended)
 }
 
 # draws everything again (after ctrl-z and fg)
@@ -1217,7 +1219,7 @@ on_suspend() {
 
 # fg: set the terminal up for the game again and redraw the screen
 on_resume() {
-    stty -echo
+    stty -echo -icanon # (read -t 0 sees a key only with -icanon)
     hide_cursor
     redraw
     flush_screen
@@ -1238,7 +1240,7 @@ trap at_exit EXIT # before the intro, so ctrl-c there restores the terminal too
 trap on_suspend TSTP
 trap on_resume CONT
 hide_cursor
-stty -echo
+stty -echo -icanon # (read -t 0 sees a key only with -icanon)
 intro
 
 main() {
@@ -1246,7 +1248,9 @@ main() {
     local -A dirmap=([A]=$UP [B]=$DOWN [C]=$RIGHT [D]=$LEFT)
     restart_board
     while true; do
-        while read -t 0.001 -s -n1 key ; do
+        # read -t 0 says a key is there, then read takes it: bash's timed read (-t 0.001) on a
+        # terminal loses a key that comes just as its time runs out - about one in a hundred here
+        while read -t 0 && read -s -n1 key ; do
             case "$a$b$key" in
                 "${esc_ch}["[ABCD]) newdir=${dirmap[$key]} ;;
                 *8) newdir=$UP ;; # keypad keys like in the original

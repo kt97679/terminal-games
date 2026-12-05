@@ -485,9 +485,10 @@ enter_name() { # the name, up to 13 characters, typed into the box
     PANEL=name
     redraw
     while :; do
+        ((RESIZED)) && { RESIZED=0; redraw; }
         at $((BY + 13)) $((BX + 2)); OUT+="\e[0;1;30;47mName: ${name}_\e[0;30;47m              \e[0m"
         flush
-        IFS= read -rsn1 -d '' k || continue
+        IFS= read -rsn1 -d '' k || { (($? > 128)) && continue; exit 0; } # (a trap; or no terminal left: the end)
         case $k in
             $'\n'|$'\r') break ;;
             $'\x7f'|$'\b') name=${name%?} ;;
@@ -509,6 +510,7 @@ game_end() { # the top ten with the score so far; 0 - a new game, 1 - quit
     PANEL=top
     redraw
     while :; do
+        ((RESIZED)) && { RESIZED=0; redraw; }
         read_key || continue
         case $KEY in
             quit|esc) return 1 ;;
@@ -518,10 +520,24 @@ game_end() { # the top ten with the score so far; 0 - a new game, 1 - quit
 }
 
 # ---------------------------------------------------------------------- the keyboard
-read_key() { # KEY: up down left right act help bell next new quit esc click, or '' - another key
+# key_within MS: 0 as soon as a key is waiting, 1 if none came in MS milliseconds (or the window changed). The wait
+# is short sleeps and read -t 0, not a timed read: bash's timed read on a terminal loses a key that comes just as
+# its time runs out
+key_within() {
+    local -i ms
+    for ((ms = $1; ms > 0; ms -= 20)); do
+        read -t 0 <&0 && return 0
+        ((RESIZED)) && return 1
+        snore 0.02
+    done
+    read -t 0 <&0
+}
+
+read_key() { # read_key [MS]: KEY - up down left right act help bell next new quit esc click, or '' - another key
     local k k2 seq=''
     KEY=''
-    IFS= read -rsn1 -d '' -t ${1:-0.3} k || return 1
+    key_within ${1:-300} || return 1
+    IFS= read -rsn1 -d '' k || { (($? > 128)) && return 1; exit 0; } # (no terminal left: the end)
     if [[ $k == $'\e' ]]; then
         KEY=esc
         IFS= read -rsn1 -d '' -t 0.05 k2 || return 0
@@ -643,8 +659,8 @@ game() {
     start
     while :; do
         ((RESIZED)) && { RESIZED=0; redraw; }
-        t=0.3
-        ((SEL >= 0 && ANIMATE)) && t=0.15
+        t=300
+        ((SEL >= 0 && ANIMATE)) && t=150
         if ! read_key $t; then
             if ((SEL >= 0 && ANIMATE && !SMALL)) && [[ -z $PANEL ]]; then
                 ((BOUNCE = !BOUNCE)); cell $SEL $BOUNCE; flush
@@ -741,7 +757,9 @@ on_resume() { # (IFS may be read's empty one: a trap runs inside it)
     stty -echo -icanon -iexten
     printf '\e[?25l'
     mouse_on
-    redraw
+    # the loops draw the screen again: this trap comes while bash's timed read (a sleep) waits, and a read or
+    # a $(...) here would make that read wait for ever, or make bash drop the rest of the trap
+    RESIZED=1
     trap on_suspend TSTP
 }
 

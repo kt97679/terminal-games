@@ -651,9 +651,11 @@ balmov() {
 }
 
 read_keys() {
-    # reads all pending keys, last direction key wins (like input AST in the original)
+    # reads all pending keys, last direction key wins (like input AST in the original).
+    # read -t 0 says a key is there, then read takes it: bash's timed read (-t 0.001) on a
+    # terminal loses a key that comes just as its time runs out - about one in a hundred here
     local key
-    while IFS= read -r -s -n1 -d '' -t 0.001 key; do
+    while read -t 0 && IFS= read -r -s -n1 -d '' key; do
         case "$ka$kb$key" in
             "${esc_ch}"[[O]D) newdir=LEFT ;; # cursor key left
             "${esc_ch}"[[O]C) newdir=RIGHT ;; # cursor key right
