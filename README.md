@@ -14,6 +14,7 @@ one bash script, as close to the original as could be made.
 | [Mars (МАРС)](mars/) | MARS, author unknown, known by 1988: RT-11, the same machines; in Russian |
 | [Kalah (КАЛАХ)](kalah/) | KALAH, author unknown, 1983: Pascal, RT-11, the same machines; in Russian |
 | [Patrol (ПАТРУЛЬ)](patrul/) | KOSMOS (PATRUL) by Л.В. Салихов, school 604: a real-time Star Trek, RT-11, the same machines; in Russian |
+| [Lines](lines/) | Color Lines, Gamos 1992 (DOS): its rules and random numbers, after a reconstruction of LINES.EXE |
 | [2048](2048/) | not a port: the puzzle of Gabriele Cirulli, 2014, written in bash with its rules |
 | [Snake](snake/) | not a port: a game in C and curses, 2013 |
 
