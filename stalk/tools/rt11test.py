@@ -317,10 +317,10 @@ def test_fp_divide_by_zero_traps():
 
 
 def test_fp_absent():
-    """without fpu=True an FP11 instruction traps to 10, as on a DVK"""
+    """without fpu=True an FP11 instruction traps to 10, as on a DVK (to the program's .TRPSET handler)"""
     H = 0o2600
-    code = MOVIM(H, 0o10) + CLRM(0o12) + CLRM(RES) + [0o170011] + EXIT     # SETD
-    m, _ = run(code, [(H, [0o005237, RES] + EXIT)])
+    code = MOVI(AREA, 0) + EMT(0o375) + CLRM(RES) + [0o170011] + EXIT     # .TRPSET; SETD
+    m, _ = run(code, [(AREA, [3 << 8, H]), (H, [0o005237, RES] + EXIT)])
     return m.rw(RES) == 1, 'RES %o' % m.rw(RES)
 
 
