@@ -118,6 +118,25 @@ def decode(img, a):
         return 'TRAP %o' % (op & 0o377), 2, [], True
     if op & 0o177700 == 0o006400:
         return 'MARK %o' % (op & 0o77), 2, [], False
+    if op & 0o170000 == 0o170000:  # FP11
+        opc, ac = (op >> 8) & 0o17, (op >> 6) & 3
+
+        def fop(float_):
+            if (op >> 3) & 7 == 0:
+                return ('AC%d' if float_ else 'R%d') % (op & 7), 0, None
+            return operand(img, (op >> 3) & 7, op & 7, pc)
+        if opc == 0 and op & 0o300 == 0:
+            name = {0o170000: 'CFCC', 0o170001: 'SETF', 0o170002: 'SETI', 0o170011: 'SETD', 0o170012: 'SETL'}.get(op)
+            return (name, 2, [], True) if name else ('.WORD %06o' % op, 2, [], True)
+        if opc in (0, 1):
+            name = ((None, 'LDFPS', 'STFPS', 'STST'), ('CLRF', 'TSTF', 'ABSF', 'NEGF'))[opc][(op >> 6) & 3]
+            d, n, t = fop(opc == 1)
+            return '%s %s' % (name, d), 2 + 2 * n, ([('ref', t)] if t is not None else []), True
+        name = {2: 'MULF', 3: 'MODF', 4: 'ADDF', 5: 'LDF', 6: 'SUBF', 7: 'CMPF', 8: 'STF', 9: 'DIVF', 10: 'STEXP',
+                11: 'STCFI', 12: 'STCFD', 13: 'LDEXP', 14: 'LDCIF', 15: 'LDCFD'}[opc]
+        d, n, t = fop(opc not in (10, 11, 13, 14))
+        txt = ('%s AC%d,%s' % (name, ac, d)) if opc in (8, 10, 11, 12) else ('%s %s,AC%d' % (name, d, ac))
+        return txt, 2 + 2 * n, ([('ref', t)] if t is not None else []), True
     if op & 0o177740 == 0o075000:  # FIS: B at (R), A at (R)+4, A op B replaces them
         name = ('FADD', 'FSUB', 'FMUL', 'FDIV')[(op >> 3) & 3]
         return '%s %s' % (name, REG[op & 7]), 2, [], True
