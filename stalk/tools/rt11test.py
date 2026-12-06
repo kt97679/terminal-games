@@ -226,6 +226,104 @@ def test_keyboard_interrupts_disabled():
     return m.rw(RES) == 0 and term.keys == [0o101], 'key %o, left %r' % (m.rw(RES), term.keys)
 
 
+# ---------------------------------------------------------------------- FP11 (ADVENT's FORTRAN IV uses it inline)
+F1, F2, F3 = 0o2400, 0o2410, 0o2420       # operands in memory, 4 words each
+
+
+def fp(code, data=()):
+    m, _ = run(code + EXIT, data, opts={'fpu': True})
+    return m
+
+
+def words(m, a, n):
+    return [m.rw(a + 2 * i) for i in range(n)]
+
+
+def test_fp_int_float_int():
+    """LDCIF, MULF, ADDF, DIVF, STCFI in F mode: (7 x 3 + 5) / 2 = 13"""
+    code = (MOVI(7, 0) + MOVI(3, 1) + MOVI(5, 2) + MOVI(2, 3)
+            + [0o177000, 0o177101, 0o171001, 0o177102, 0o172001,   # LDCIF R0,AC0; LDCIF R1,AC1; MULF AC1,AC0; ...
+               0o177103, 0o174401, 0o175400] + STR(0, RES))         # LDCIF R3,AC1; DIVF AC1,AC0; STCFI AC0,R0
+    m = fp(code)
+    return m.rw(RES) == 13, 'result %d' % m.rw(RES)
+
+
+def test_fp_patterns():
+    """STF in F and D: 10.0 is 041040 0 (0 0); 1/3 rounded in both"""
+    code = (MOVI(10, 0) + [0o177000, 0o174037, F1]                  # LDCIF R0,AC0; STF AC0,@#F1
+            + MOVI(1, 0) + MOVI(3, 1) + [0o177000, 0o177101, 0o174401, 0o174037, F2]   # 1/3 F
+            + [0o170011] + [0o177000, 0o177101, 0o174401, 0o174037, F3])               # SETD; 1/3 D
+    m = fp(code)
+    got = words(m, F1, 2) + words(m, F2, 2) + words(m, F3, 4)
+    want = [0o041040, 0, 0o037652, 0o125253, 0o037652, 0o125252, 0o125252, 0o125253]
+    return got == want, ' '.join('%06o' % w for w in got)
+
+
+def test_fp_chop():
+    """FT=1: 1/3 chopped"""
+    code = [0o170127, 0o40] + MOVI(1, 0) + MOVI(3, 1) + [0o177000, 0o177101, 0o174401, 0o174037, F1]  # LDFPS #40
+    m = fp(code)
+    return words(m, F1, 2) == [0o037652, 0o125252], ' '.join('%06o' % w for w in words(m, F1, 2))
+
+
+def test_fp_immediate_cmpf_cfcc():
+    """LDF #040200 (one word: 1.0); CMPF #040300 (1.5) - src > AC: N=0 Z=0; CFCC copies them"""
+    code = CLRM(RES) + [0o172427, 0o040200, 0o173427, 0o040300, 0o170000,   # LDF #1.0,AC0; CMPF #1.5,AC0; CFCC
+                        0o001002, 0o005237, RES,                              # BNE: Z=0 skips INC @#RES
+                        0o100002, 0o005237, RES + 2]                          # BPL: N=0 skips INC @#RES+2
+    m = fp(code)
+    return m.rw(RES) == 0 and m.rw(RES + 2) == 0 and m.fps & 0o17 == 0, 'RES %o fps %o' % (m.rw(RES), m.fps)
+
+
+def test_fp_modf():
+    """MODF: 2.5 x 3 = 7.5 -> AC1 7, AC0 0.5"""
+    code = (MOVI(5, 0) + MOVI(2, 1) + MOVI(3, 2) + [0o177000, 0o177101, 0o174401, 0o177202, 0o171402]
+            + [0o174037, F1, 0o174137, F2])                        # STF AC0,@#F1; STF AC1,@#F2
+    m = fp(code)
+    got = words(m, F1, 2) + words(m, F2, 2)
+    return got == [0o040000, 0, 0o040740, 0], ' '.join('%06o' % w for w in got)
+
+
+def test_fp_double_exact():
+    """SETD: 2^40 + 1 survives (56 bits), in F mode it would not"""
+    code = ([0o170011, 0o170012] + MOVI(0o400, 0) + MOVI(1, 1)     # SETD SETL; 2^40 + 1 as a long: 000400 000001
+            + STR(0, F1) + STR(1, F1 + 2) + [0o177037, F1]              # LDCIF @#F1,AC0 (long)
+            + [0o175437, F2])                                           # STCFI AC0,@#F2 (long)
+    m = fp(code)
+    return words(m, F2, 2) == [0o400, 1], ' '.join('%06o' % w for w in words(m, F2, 2))
+
+
+def test_fp_ldexp_stexp():
+    """LDEXP #3 on 1.0 (0.5 x 2^1): 0.5 x 2^3 = 4.0; STEXP gives 3"""
+    code = [0o172427, 0o040200, 0o176427, 3, 0o174037, F1, 0o175000 | 0o37, F2]
+    m = fp(code)
+    return words(m, F1, 2) == [0o040600, 0] and m.rw(F2) == 3, '%s %o' % (words(m, F1, 2), m.rw(F2))
+
+
+def test_fp_convert():
+    """LDCFD (F mode: a D operand rounded) and STCFD (F mode: stored as D)"""
+    code = [0o177437, F1, 0o176037, F2]
+    m = fp(code, [(F1, [0o037652, 0o125252, 0o125252, 0o125253])])
+    got = words(m, F2, 4)
+    return got == [0o037652, 0o125253, 0, 0], ' '.join('%06o' % w for w in got)
+
+
+def test_fp_divide_by_zero_traps():
+    """DIVF by 0 traps to 244"""
+    H = 0o2600
+    code = MOVIM(H, 0o244) + CLRM(0o246) + CLRM(RES) + [0o170400, 0o174400 | 0o1] + EXIT   # CLRF AC0; DIVF AC1,AC0
+    m, _ = run(code, [(H, [0o005237, RES] + EXIT)], opts={'fpu': True})
+    return m.rw(RES) == 1 and m.fec == 4, 'RES %o fec %d' % (m.rw(RES), m.fec)
+
+
+def test_fp_absent():
+    """without fpu=True an FP11 instruction traps to 10, as on a DVK"""
+    H = 0o2600
+    code = MOVIM(H, 0o10) + CLRM(0o12) + CLRM(RES) + [0o170011] + EXIT     # SETD
+    m, _ = run(code, [(H, [0o005237, RES] + EXIT)])
+    return m.rw(RES) == 1, 'RES %o' % m.rw(RES)
+
+
 TESTS = [v for k, v in sorted(globals().items()) if k.startswith('test_')]
 
 if __name__ == '__main__':

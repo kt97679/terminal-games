@@ -3,12 +3,13 @@
 # Copyright (c) 2026 Kirill Timofeev
 """rt11play - plays an RT-11 program (.SAV) for soviet PDP-11 clones in a modern terminal.
 
-A small PDP-11 (with the EIS and FIS instructions) runs the program. The
+A small PDP-11 (with the EIS and FIS instructions, and the FP11 floating point
+processor, exact) runs the program. The
 RT-11 calls a game needs are done here (terminal input and output, exit,
 memory top, time), and the 15IE-00-013 terminal (VT52 codes, KOI-7 with SO/SI
 for Cyrillic) is translated to a UTF-8 terminal.
 
-usage: rt11play.py [--baud N] [--ips N] [--log file] [--latin] [--koi8] [--sj] [--dir DIR] program.sav
+usage: rt11play.py [--baud N] [--ips N] [--log file] [--latin] [--koi8] [--sj] [--dir DIR] [--fpu] program.sav
 
   --baud N  speed of the terminal line: output is shown at this speed, as on
             the real terminal (default 4800, 0 - as fast as possible)
@@ -25,6 +26,8 @@ usage: rt11play.py [--baud N] [--ips N] [--log file] [--latin] [--koi8] [--sj] [
   --dir DIR the program's files (.LOOKUP, .ENTER, .READ, .WRITE) are files of DIR;
             without it the program has none. TT: and Fortran's numbered units are
             the terminal
+  --fpu     an FP11 floating point processor (the DVK had none; FORTRAN IV
+            programs compiled for it need one: ADVENT)
 
 Keys: as on a KOI-7 N2 keyboard, Latin letters are sent as capitals (a and A
 are both A) and Cyrillic letters as the codes 140-176 (а is the code of Latin
@@ -33,7 +36,8 @@ a, ч of ~). With --latin, keys are sent as they are typed. Cursor keys send
 Ctrl-C twice ends the program, as in RT-11. The terminal should be UTF-8 and
 at least 80x24.
 """
-import math, os, select, sys, termios, time
+import io, math, os, select, sys, termios, time
+from fractions import Fraction
 
 RAM_TOP = 0o140000      # programs get memory up to here
 RMON = 0o140000         # a resident monitor table for programs that look at it (@#54)
@@ -275,7 +279,7 @@ def float_to_dec(x):
 
 
 class Machine:
-    def __init__(self, image, term, ips, sj=False, files=None):
+    def __init__(self, image, term, ips, sj=False, files=None, fpu=False):
         self.mem = bytearray(65536)
         self.mem[:len(image)] = image[:RAM_TOP]
         self.term = term
@@ -292,9 +296,12 @@ class Machine:
         for i in range(4):                   # the console's registers, for programs that drive it themselves
             self.ww(RMON + 0o304 + 2 * i, 0o177560 + 2 * i)
         self.trpset = 0
+        self.fpu = fpu                       # an FP11 there (the DVK had none: its instructions trap to 10)
+        self.ac, self.fps, self.fec, self.fea = [0] * 6, 0, 0, 0   # FP11: accumulators (64-bit patterns), status
         self.sj = sj                         # .TTYIN as under the SJ monitor: never waits
         self.files = files                   # the directory of the program's files, or None
-        self.chan = {}                       # open channels: number -> (kind, file object)
+        self.chan = {0o17: ('file', io.BytesIO(image))}   # open channels: number -> (kind, file object); RT-11
+                                             # leaves 17 open on the program's own file (its overlays are read so)
         self.ips = ips
         self.count = 0
         self.t0 = time.time()
@@ -536,6 +543,9 @@ class Machine:
         elif 0o160 <= code <= 0o177:         # .CLOSE, version 1
             self.close_chan(code - 0o160)
             self.c = 0
+        elif 0o200 <= code <= 0o237:         # .READ, .WRITE, version 1: R0 the block; the buffer, the word count
+            buf, wcnt, crtn = self.pop(), self.pop(), self.pop()     # and the completion on the stack
+            self.transfer_ch(code & 0o17, r[0], buf, wcnt, code >= 0o220)
         elif 0o240 <= code <= 0o257:         # .WAIT, version 1
             self.c = 0 if code - 0o240 in self.chan else 1
         elif code == 0o375:
@@ -617,8 +627,9 @@ class Machine:
         self.r[0], self.c = size, 0
 
     def transfer(self, blk, write):
-        ch = self.rb(blk)
-        block, buf, wcnt = self.rw(blk + 2), self.rw(blk + 4), self.rw(blk + 6)
+        self.transfer_ch(self.rb(blk), self.rw(blk + 2), self.rw(blk + 4), self.rw(blk + 6), write)
+
+    def transfer_ch(self, ch, block, buf, wcnt, write):
         kind, f = self.chan.get(ch, (None, None))
         if kind is None:
             self.wb(0o52, 2)                 # channel not open
@@ -835,6 +846,301 @@ class Machine:
         r[reg] = (p + 4) & 0xffff
         self.n, self.z, self.v, self.c = int(hi & 0x8000 != 0), int(hi == 0 and lo == 0), 0, 0
 
+    # ------------------------------------------------------------------ FP11
+    # The accumulators hold D_floating patterns: sign, an 8-bit exponent excess 128, a 55-bit fraction after a
+    # hidden 1 (0.1fff... x 2^(exp-128)); in F mode the low 32 bits are 0. Arithmetic is exact (fractions), then
+    # rounded (FT=0: half a unit away from zero) or chopped (FT=1) to 24 or 56 bits.
+    def fp_d(self):
+        return bool(self.fps & 0o200)
+
+    def fp_ea(self, op, n):
+        """the operand address of op's low 6 bits for n bytes: -1-reg for mode 0; ('imm', address) immediate"""
+        mode, reg = (op >> 3) & 7, op & 7
+        r = self.r
+        if mode == 0:
+            return -1 - reg
+        if mode == 2 and reg == 7:
+            a = r[7]
+            r[7] = (a + 2) & 0xffff
+            return ('imm', a)
+        if mode == 2:
+            a = r[reg]
+            r[reg] = (a + n) & 0xffff
+            return a
+        if mode == 4:
+            a = (r[reg] - n) & 0xffff
+            r[reg] = a
+            return a
+        return self.ea(mode, reg, False)
+
+    def fp_read(self, a, words):
+        """a float operand: its pattern (64 bits) from memory or an accumulator"""
+        if isinstance(a, tuple):
+            return self.rw(a[1]) << 48
+        if a < 0:
+            i = -1 - a
+            if i > 5:
+                self.fp_error(2, True)
+            return self.ac[i]
+        v = 0
+        for k in range(4):
+            v = v << 16 | (self.rw(a + 2 * k) if k < words else 0)
+        return v
+
+    def fp_write(self, a, raw, words):
+        if a < 0:
+            i = -1 - a
+            if i > 5:
+                self.fp_error(2, True)
+            self.ac[i] = raw if words == 4 else raw & ~0xffffffff
+            return
+        if isinstance(a, tuple):
+            a = a[1]
+        for k in range(words):
+            self.ww(a + 2 * k, raw >> (48 - 16 * k) & 0xffff)
+
+    def int_read(self, a, n):
+        if isinstance(a, tuple):
+            return self.rw(a[1]) << (16 if n == 4 else 0)
+        if a < 0:
+            v = self.r[-1 - a]
+            return v << 16 if n == 4 else v
+        return self.rw(a) << 16 | self.rw(a + 2) if n == 4 else self.rw(a)
+
+    def int_write(self, a, v, n):
+        if isinstance(a, tuple):
+            a = a[1]
+        if a < 0:
+            self.r[-1 - a] = (v >> 16 if n == 4 else v) & 0xffff
+        elif n == 4:
+            self.ww(a, v >> 16 & 0xffff)
+            self.ww(a + 2, v & 0xffff)
+        else:
+            self.ww(a, v & 0xffff)
+
+    def fp_error(self, code, trap):
+        self.fps |= 0o100000
+        self.fec = code
+        if trap and not self.fps & 0o40000:
+            raise Trap(0o244)
+
+    @staticmethod
+    def fp_value(raw):
+        exp = raw >> 55 & 0xff
+        if exp == 0:
+            return Fraction(0)
+        v = Fraction(raw & ((1 << 55) - 1) | 1 << 55, 1 << 56) * Fraction(2) ** (exp - 128)
+        return -v if raw >> 63 else v
+
+    def fp_round(self, x, bits):
+        """an exact nonzero value rounded (FT=0) or chopped (FT=1) to a bits-bit fraction: (sign, mantissa, e) with
+        2^(bits-1) <= mantissa < 2^bits and the value mantissa / 2^bits x 2^e"""
+        sign = 1 if x < 0 else 0
+        a = -x if sign else x
+        e = a.numerator.bit_length() - a.denominator.bit_length()
+        while a >= Fraction(2) ** e:
+            e += 1
+        while a < Fraction(2) ** (e - 1):
+            e -= 1
+        m = a / Fraction(2) ** e * (1 << bits)
+        if not self.fps & 0o40:
+            m += Fraction(1, 2)
+        mi = m.numerator // m.denominator
+        if mi >> bits:
+            mi >>= 1
+            e += 1
+        return sign, mi, e
+
+    def fp_pack(self, x, bits=None):
+        """an exact value -> a pattern of the mode's precision (or bits); overflow and underflow as the FP11 has
+        them: 0 stored, unless their traps are on"""
+        if bits is None:
+            bits = 56 if self.fp_d() else 24
+        if x == 0:
+            return 0
+        sign, mi, e = self.fp_round(x, bits)
+        exp = e + 128
+        raw = sign << 63 | (exp & 0xff) << 55 | (mi & ((1 << (bits - 1)) - 1)) << (56 - bits)
+        if exp > 255:
+            self.fpv = 1
+            if self.fps & 0o1000:
+                self.fp_error(8, True)
+                return raw
+            self.fp_error(8, False)
+            return 0
+        if exp < 1:
+            if self.fps & 0o2000:
+                self.fp_error(10, True)
+                return raw
+            self.fp_error(10, False)
+            return 0
+        return raw
+
+    def fp_fcc(self, raw, v=0, c=0):
+        nonzero = raw >> 55 & 0xff
+        n = 8 if raw >> 63 and nonzero else 0
+        z = 0 if nonzero else 4
+        self.fps = (self.fps & ~0o17) | n | z | v << 1 | c
+
+    def fp_src(self, op, words):
+        raw = self.fp_read(self.fp_ea(op, 2 * words), words)
+        if raw >> 63 and not raw >> 55 & 0xff and self.fps & 0o4000:
+            self.fp_error(12, True)            # -0: an undefined variable
+        return raw
+
+    def fp11(self, op):
+        r = self.r
+        words = 4 if self.fp_d() else 2
+        opc = (op >> 8) & 0o17
+        acn = (op >> 6) & 3
+        long_ = bool(self.fps & 0o100)
+        self.fpv = 0
+        if opc == 0:
+            kind = (op >> 6) & 3
+            if kind == 0:                      # CFCC SETF SETI SETD SETL
+                if op == 0o170000:
+                    self.n, self.z, self.v, self.c = (self.fps >> 3) & 1, (self.fps >> 2) & 1, (self.fps >> 1) & 1, self.fps & 1
+                elif op == 0o170001:
+                    self.fps &= ~0o200
+                elif op == 0o170002:
+                    self.fps &= ~0o100
+                elif op == 0o170011:
+                    self.fps |= 0o200
+                elif op == 0o170012:
+                    self.fps |= 0o100
+                else:
+                    self.fp_error(2, True)
+            elif kind == 1:                    # LDFPS
+                self.fps = self.int_read(self.fp_ea(op, 2), 2) & 0o147777
+            elif kind == 2:                    # STFPS
+                self.int_write(self.fp_ea(op, 2), self.fps, 2)
+            else:                              # STST: the error code and address
+                a = self.fp_ea(op, 4)
+                if isinstance(a, int) and a < 0:
+                    self.int_write(a, self.fec, 2)
+                else:
+                    self.int_write(a, self.fec << 16 | self.fea, 4)
+            return
+        if opc == 1:                           # CLRF TSTF ABSF NEGF
+            kind = (op >> 6) & 3
+            a = self.fp_ea(op, 2 * words)
+            if kind == 0:
+                self.fp_write(a, 0, words)
+                self.fp_fcc(0)
+                return
+            raw = self.fp_read(a, words)
+            if raw >> 63 and not raw >> 55 & 0xff and self.fps & 0o4000:
+                self.fp_error(12, True)
+            if kind == 1:
+                self.fp_fcc(raw)
+                return
+            if not raw >> 55 & 0xff:
+                raw = 0
+            elif kind == 2:
+                raw &= ~(1 << 63)
+            else:
+                raw ^= 1 << 63
+            self.fp_write(a, raw, words)
+            self.fp_fcc(raw)
+            return
+        if opc in (2, 3, 4, 6, 7, 9):          # MULF MODF ADDF SUBF CMPF DIVF: src, AC
+            b = self.fp_value(self.fp_src(op, words))
+            a = self.fp_value(self.ac[acn])
+            if opc == 7:                       # CMPF: src - AC
+                d = b - a
+                self.fps = (self.fps & ~0o17) | (8 if d < 0 else 0) | (4 if d == 0 else 0)
+                return
+            if opc == 9 and b == 0:
+                self.fp_error(4, True)
+                return
+            if opc == 3:                       # MODF: the product's integer part to AC+1 (AC even), its fraction to AC
+                p = a * b
+                if p:                          # the product to 32 or 64 bits first
+                    sg, mi, e = self.fp_round(p, 64 if self.fp_d() else 32)
+                    p = (-1 if sg else 1) * Fraction(mi, 1 << (64 if self.fp_d() else 32)) * Fraction(2) ** e
+                ip = Fraction(int(p))          # toward 0
+                frac = self.fp_pack(p - ip)
+                if not acn & 1:
+                    self.ac[acn | 1] = self.fp_pack(ip)
+                self.ac[acn] = frac
+                self.fp_fcc(frac)
+                return
+            res = {2: a * b, 4: a + b, 6: a - b, 9: a / b if b else 0}[opc]
+            raw = self.fp_pack(res)
+            self.ac[acn] = raw
+            self.fp_fcc(raw, self.fpv)
+            return
+        if opc == 5:                           # LDF
+            raw = self.fp_src(op, words)
+            if not raw >> 55 & 0xff:
+                raw = 0
+            self.ac[acn] = raw
+            self.fp_fcc(raw)
+            return
+        if opc == 8:                           # STF
+            self.fp_write(self.fp_ea(op, 2 * words), self.ac[acn], words)
+            return
+        if opc == 0o12:                        # STEXP
+            raw = self.ac[acn]
+            e = (raw >> 55 & 0xff) - 128
+            self.int_write(self.fp_ea(op, 2), e & 0xffff, 2)
+            self.fps = (self.fps & ~0o17) | (8 if e < 0 else 0) | (4 if e == 0 else 0)
+            self.n, self.z, self.v, self.c = int(e < 0), int(e == 0), 0, 0
+            return
+        if opc == 0o13:                        # STCFI: to an integer, toward 0
+            n = 4 if long_ else 2
+            v = int(self.fp_value(self.ac[acn]))
+            lim = 1 << (31 if long_ else 15)
+            c = 0
+            if not -lim <= v < lim:
+                v, c = 0, 1
+            self.int_write(self.fp_ea(op, n), v & ((1 << 8 * n) - 1), n)
+            self.fps = (self.fps & ~0o17) | (8 if v < 0 else 0) | (4 if v == 0 else 0) | c
+            self.n, self.z, self.v, self.c = int(v < 0), int(v == 0), 0, c
+            if c:
+                self.fp_error(6, bool(self.fps & 0o400))
+            return
+        if opc == 0o14:                        # STCFD/STCDF: stored in the other precision
+            raw = self.ac[acn]
+            if self.fp_d():
+                raw = self.fp_pack(self.fp_value(raw), 24)
+                self.fp_write(self.fp_ea(op, 4), raw, 2)
+            else:
+                self.fp_write(self.fp_ea(op, 8), raw, 4)
+            self.fp_fcc(raw, self.fpv)
+            return
+        if opc == 0o15:                        # LDEXP
+            e = self.int_read(self.fp_ea(op, 2), 2)
+            e = e - 0x10000 if e & 0x8000 else e
+            raw = self.ac[acn]
+            if e + 128 > 255 or e + 128 < 1:
+                raw = 0
+                self.fp_error(8 if e > 0 else 10, False)
+            else:
+                raw = (raw & ~(0xff << 55)) | (e + 128) << 55
+            self.ac[acn] = raw
+            self.fp_fcc(raw)
+            return
+        if opc == 0o16:                        # LDCIF: from an integer
+            n = 4 if long_ else 2
+            v = self.int_read(self.fp_ea(op, n), n)
+            if v >> (8 * n - 1):
+                v -= 1 << 8 * n
+            raw = self.fp_pack(Fraction(v))
+            self.ac[acn] = raw
+            self.fp_fcc(raw)
+            return
+        # opc 0o17: LDCDF/LDCFD: loaded from the other precision
+        if self.fp_d():
+            raw = self.fp_src(op, 2)
+        else:
+            raw = self.fp_src(op, 4)
+            raw = self.fp_pack(self.fp_value(raw), 24)
+        if not raw >> 55 & 0xff:
+            raw = 0
+        self.ac[acn] = raw
+        self.fp_fcc(raw, self.fpv)
+
     def nz(self, v, byte):
         if byte:
             self.n, self.z = (v >> 7) & 1, int(v & 0xff == 0)
@@ -977,7 +1283,10 @@ class Machine:
                 raise Trap(0o10)
             return
         if code == 0o17:
-            raise Trap(0o10)                 # floating point is not there
+            if not self.fpu:
+                raise Trap(0o10)             # floating point is not there
+            self.fp11(op)
+            return
         # code 0 or 010: single operand, branches, misc
         byte = code == 0o10
         if (op & 0o074000) == 0 and (op & 0o003400 or byte):  # branches: 000400-003777, 100000-103777
@@ -1162,7 +1471,7 @@ def main():
         import faulthandler, signal
         faulthandler.register(signal.SIGUSR1, open(os.environ['RT11PLAY_DEBUG'] + '.stack', 'w'))
     args = sys.argv[1:]
-    baud, ips, log, latin, koi8, sj, files = 4800, 500000, None, False, False, False, None
+    baud, ips, log, latin, koi8, sj, files, fpu = 4800, 500000, None, False, False, False, None, False
     while args and args[0].startswith('--'):
         opt = args.pop(0)
         if opt == '--baud':
@@ -1177,6 +1486,8 @@ def main():
             koi8 = True
         elif opt == '--sj':
             sj = True
+        elif opt == '--fpu':
+            fpu = True
         elif opt == '--dir':
             files = args.pop(0)
             if not os.path.isdir(files):
@@ -1188,7 +1499,7 @@ def main():
     image = open(args[0], 'rb').read()
     term = Terminal(baud, log, latin, koi8)
     try:
-        Machine(image, term, ips, sj, files).run()
+        Machine(image, term, ips, sj, files, fpu).run()
     finally:
         term.close()
 
