@@ -19,6 +19,7 @@ one bash script, as close to the original as could be made.
 | [Jumping Jack](jj/) | JUMPING JACK "for PDP-11 computers" by "HELPFOOL ASSISTANT": DECUS C, RT-11, a VT52 |
 | [Tetris](tet85/) | TET85, "GAME BY PAJITNOV A.L.", (C) ВЦ АН СССР 1985: Pascal, RT-11, a VT52 |
 | [Stado (СТАДО)](stado/) | STADO, «Стадо» by А.Л. Пажитнов (touches by Р.А. Бронштейн), 1988: Pascal, RT-11, the 15IE-00-013; in Russian |
+| [Adventure (ADVENT)](advent/) | ADVENT, Crowther and Woods' Colossal Cave (the 350-point version) in Russian, 1991: FORTRAN IV, RT-11, the DVK |
 | [Lines](lines/) | Color Lines, Gamos 1992 (DOS): its rules and random numbers, after a reconstruction of LINES.EXE |
 | [2048](2048/) | not a port: the puzzle of Gabriele Cirulli, 2014, written in bash with its rules |
 | [Snake](snake/) | not a port: a game in C and curses, 2013 |
@@ -44,7 +45,7 @@ holds what that took - a PDP-11 emulator that plays the originals, a disassemble
 [`mars/tools/`](mars/tools/), [`kalah/tools/`](kalah/tools/) and [`patrul/tools/`](patrul/tools/) play MARS, KALAH
 and KOSMOS in that emulator and the bash versions side by side and compare their screens.
 
-DOCKER, Space Invaders, Jumping Jack, Tetris and Stado come from the disk image `rk6.dsk` of
+DOCKER, Space Invaders, Jumping Jack, Tetris, Stado and Adventure come from the disk image `rk6.dsk` of
 [kotofay337/pdp11games](https://github.com/kotofay337/pdp11games) (Space Invaders also from its MACRO-11 source on
 another disk); each one's `tools/` fetches the program, runs it in the same emulator and compares the bash version
 with it.
