@@ -16,6 +16,7 @@ one bash script, as close to the original as could be made.
 | [Patrol (ПАТРУЛЬ)](patrul/) | KOSMOS (PATRUL) by Л.В. Салихов, school 604: a real-time Star Trek, RT-11, the same machines; in Russian |
 | [DOCKER](docker/) | a Sokoban for RT-11 by "LAS & Co Inc." in DECUS C; its 54 mazes come from the disk image (`docker/tools/fetch.sh`) |
 | [Space Invaders](spcinv/) | SPACE INVADERS for RT-11 (MACRO-11, 1980-1982), from its source |
+| [Jumping Jack](jj/) | JUMPING JACK "for PDP-11 computers" by "HELPFOOL ASSISTANT": DECUS C, RT-11, a VT52 |
 | [Lines](lines/) | Color Lines, Gamos 1992 (DOS): its rules and random numbers, after a reconstruction of LINES.EXE |
 | [2048](2048/) | not a port: the puzzle of Gabriele Cirulli, 2014, written in bash with its rules |
 | [Snake](snake/) | not a port: a game in C and curses, 2013 |
@@ -40,6 +41,11 @@ holds what that took - a PDP-11 emulator that plays the originals, a disassemble
 `stalk.sh` against it - and a script that downloads the two programs, which are not kept here;
 [`mars/tools/`](mars/tools/), [`kalah/tools/`](kalah/tools/) and [`patrul/tools/`](patrul/tools/) play MARS, KALAH
 and KOSMOS in that emulator and the bash versions side by side and compare their screens.
+
+DOCKER, Space Invaders and Jumping Jack come from the disk image `rk6.dsk` of
+[kotofay337/pdp11games](https://github.com/kotofay337/pdp11games) (Space Invaders also from its MACRO-11 source on
+another disk); each one's `tools/` fetches the program, runs it in the same emulator and compares the bash version
+with it.
 
 ## License
 
