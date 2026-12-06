@@ -4,7 +4,9 @@
 """playtest.py - spcinv.sh as a player meets it, in a pseudo-terminal: -h and wrong options, a terminal too small,
 the level asked (again after a wrong answer, small letters taken), the instructions, the screen of a game, the base
 moved by , . and the arrows, a missile fired, an invader shot (the score), Esc and the question, Return - a new game,
-Esc - the end, the highest score kept and shown, Ctrl-Z and fg, Ctrl-C, the terminal as it was.
+Esc - the end, the highest score kept and shown, Ctrl-Z and fg, Ctrl-C, the terminal as it was; at 4800 baud with -o
+the original's way (the screen at the line's pace, the cursor seen, the game held up), and by default smoothed (each
+tick at once, the cursor hidden, the base going evenly at about the same speed).
 
 usage: playtest.py      (needs pyte)
 """
@@ -104,8 +106,11 @@ check('an invader shot: the score', (score(t) or (0, 0))[1] > 0, str(score(t)))
 got = score(t)[1] if score(t) else 0
 send(t, '\x1b', 0.6)
 check('Esc: the question', 'Press RETURN to play again, ESC to quit:' in t.lines()[23])
+check('the cursor seen at the question, after it', not t.screen.cursor.hidden and
+      t.screen.cursor.x == len('Press RETURN to play again, ESC to quit:') + 1, str(t.screen.cursor.x))
 send(t, '\r', 1.0)
 check('Return: a new game, the highest score kept', score(t) == (3, 0, got), str(score(t)))
+check('the cursor hidden again', t.screen.cursor.hidden)
 send(t, '\x1b', 0.5)
 send(t, '\x1b', 0.8)
 t.wait_exit(5)
@@ -115,19 +120,11 @@ high = open(os.path.join(HOME, '.spcinv')).read().strip() if os.path.exists(os.p
 check('the highest score kept in ~/.spcinv', high == str(got), high)
 t.cleanup()
 
-# 3. the line of 4800 baud: the first screen takes its time, as on the DVK
+# 3. the line of 4800 baud: with -o the original's way - the first screen takes its time, as on the DVK, and the
+# game waits for the line; by default each tick is drawn at once and the base goes evenly, as fast on the average
 p = subprocess.run(['bash', SH], input=b'C 0\nk 69\nk 13\nk 10\ne 3\n', capture_output=True,
                    env=dict(os.environ, SPCINV_TEST='1'))
 first = len(p.stdout.split(b'\x1f\x1f', 1)[1].split(b'\x1f')[0])   # the game's first screen, in characters
-t = Terminal(['bash', SH], tag='spc-4800', env=ENV)
-run(t, 0.5)
-send(t, 'E\r', 0.0)
-t0 = time.time()
-while time.time() < t0 + 10 and sum(l.count('-O-') for l in t.lines()) < 48:
-    run(t, 0.05)
-took, want = time.time() - t0, (first - 64) * 10 / 4800
-check('4800 baud: the first screen in %.1f s (%d characters)' % (want, first), abs(took - want) < 0.25 * want + 0.2,
-      '%.2f s' % took)
 
 
 def watch(t, secs, every=None):
@@ -139,34 +136,66 @@ def watch(t, secs, every=None):
             every(t)
 
 
-n0 = len(t.chunks)
-watch(t, 2.0)                    # the invaders marching: the line busy all the time
-ch = t.chunks[n0:]
-sizes = sorted(len(c[1]) for c in ch)
-gaps = sorted(b[0] - a[0] for a, b in zip(ch, ch[1:]))
-check('4800 baud: the screen changes a few characters at a time', len(ch) > 100 and sizes[len(sizes) // 2] <= 12
-      and gaps[len(gaps) * 99 // 100] < 0.03, '%d pieces, half up to %d bytes, 99%% of the pauses up to %.0f ms' %
-      (len(ch), sizes[len(sizes) // 2], 1000 * gaps[len(gaps) * 99 // 100]))
-os.write(t.fd, b'.')
-end = time.time() + 5
-while time.time() < end and base(t) < 10:
-    watch(t, 0.01)
-os.write(t.fd, b' ')             # while the line is busy
-watch(t, 0.7)
-b1 = base(t)
-watch(t, 0.7)
-check('4800 baud: . moves the base, Space stops it', b1 >= 10 and base(t) == b1, '%d %d' % (b1, base(t)))
-gun, seen = b1 + 2, []
-above = ''.join(t.lines()[r][gun] for r in (21, 22))
-for i in range(3):
-    os.write(t.fd, b' ')
-    watch(t, 1.0, lambda t: seen.append('!' in screen(t)))
-hit = ''.join(t.lines()[r][gun] for r in (21, 22))
-check('4800 baud: Space fires (a missile, or the barrier above hit)', any(seen) or (hit != above and '#' in above),
-      '%r -> %r' % (above, hit))
-t.send('\x03')
-t.wait_exit(5)
-t.cleanup()
+speed = {}
+for opts in (['-o'], []):
+    o = ' '.join(opts) or 'smoothed'
+    t = Terminal(['bash', SH] + opts, tag='spc-4800', env=ENV)
+    run(t, 0.5)
+    send(t, 'E\r', 0.0)
+    t0 = time.time()
+    while time.time() < t0 + 10 and sum(l.count('-O-') for l in t.lines()) < 48:
+        watch(t, 0.01)
+    took, want = time.time() - t0, (first - 64) * 10 / 4800 if opts else 0
+    check('4800 baud, %s: the first screen in %.1f s (%d characters)' % (o, want, first),
+          abs(took - want) < 0.25 * want + 0.2, '%.2f s' % took)
+    n0 = len(t.chunks)
+    watch(t, 2.0)                    # the invaders marching: the line busy all the time
+    ch = t.chunks[n0:]
+    sizes = sorted(len(c[1]) for c in ch)
+    gaps = sorted(b[0] - a[0] for a, b in zip(ch, ch[1:]))
+    if opts:
+        check('4800 baud, -o: the screen changes a few characters at a time', len(ch) > 100 and
+              sizes[len(sizes) // 2] <= 12 and gaps[len(gaps) * 99 // 100] < 0.03,
+              '%d pieces, half up to %d bytes, 99%% of the pauses up to %.0f ms' %
+              (len(ch), sizes[len(sizes) // 2], 1000 * gaps[len(gaps) * 99 // 100]))
+        check('4800 baud, -o: the cursor seen, as on the VT52', b'\x1b[?25l' not in t.raw and not t.screen.cursor.hidden)
+    else:
+        check('4800 baud, smoothed: the cursor hidden', t.screen.cursor.hidden)
+    for attempt in range(3):         # (again if a bomb hit the base on its way)
+        steps = []
+        os.write(t.fd, b'.')
+        end = time.time() + 6
+        while time.time() < end and base(t) < 30:
+            watch(t, 0.005, lambda t: (not steps or steps[-1][1] != base(t)) and base(t) >= 0 and
+                  steps.append((time.time(), base(t))))
+        os.write(t.fd, b' ')         # while the line is busy
+        watch(t, 0.7)
+        b1 = base(t)
+        watch(t, 0.7)
+        if b1 >= 30 and base(t) == b1 and all(b[1] > a[1] for a, b in zip(steps, steps[1:])):
+            break
+    speed[o] = (steps[-1][1] - steps[0][1]) / (steps[-1][0] - steps[0][0])
+    if not opts:
+        g = sorted(b[0] - a[0] for a, b in zip(steps[3:], steps[4:]))   # (from the third step on)
+        check('4800 baud, smoothed: the base goes evenly', g[-1] < 1.5 * g[len(g) // 2] and g[-1] < 0.12,
+              'steps %.0f-%.0f ms, half up to %.0f' % (1000 * g[0], 1000 * g[-1], 1000 * g[len(g) // 2]))
+        check('4800 baud, smoothed: the base as fast as with -o', 0.75 < speed[o] / speed['-o'] < 1.33,
+              '%.1f and %.1f columns a second' % (speed[o], speed['-o']))
+    check('4800 baud, %s: . moves the base, Space stops it' % o, b1 >= 30 and base(t) == b1, '%d %d' % (b1, base(t)))
+    gun, seen = b1 + 2, []
+    above = ''.join(t.lines()[r][gun] for r in (21, 22))
+    for i in range(3):
+        os.write(t.fd, b' ')
+        watch(t, 1.0, lambda t: seen.append('!' in screen(t)))
+    hit = ''.join(t.lines()[r][gun] for r in (21, 22))
+    check('4800 baud, %s: Space fires (a missile, or the barrier above hit)' % o,
+          any(seen) or (hit != above and '#' in above), '%r -> %r' % (above, hit))
+    t.send('\x03')
+    t.wait_exit(5)
+    if not opts:
+        check('4800 baud, smoothed: the cursor seen again at the end', not t.screen.cursor.hidden and
+              t.terminal_restored())
+    t.cleanup()
 
 # 4. the highest score read again; Ctrl-Z and fg; Ctrl-C
 t = Terminal(['bash', '--norc', '-i'], tag='spc-shell', env=ENV)
@@ -177,11 +206,13 @@ send(t, 'E\r', 1.0)
 check('the highest score read again', score(t) == (3, 0, got), str(score(t)))
 before = t.lines()
 send(t, '\x1a', 0.6)
+check('Ctrl-Z: the cursor seen at the shell', not t.screen.cursor.hidden)
 t.send('clear; fg\r')
 run(t, 0.3)
 again = t.lines()
 check('Ctrl-Z and fg: the screen drawn again', again[1] == before[1] and sum(l.count('-O-') for l in again) == 48
       and again[21].count('#') > 20 and again[23].find('-- --') >= 0)
+check('Ctrl-Z and fg: the cursor hidden again', t.screen.cursor.hidden)
 send(t, '\x03', 1.0)
 t.send('echo back$((20 + 22))\r')
 run(t, 1.0)

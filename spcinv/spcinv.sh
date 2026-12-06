@@ -9,8 +9,10 @@
 # random number generator, the fast spaceship and more by Steve Brecher, 09-MAR-82 and 10-MAR-82.
 # It came to Soviet PDP-11 clones: SPCINV.SAV, its VT52 build, is on the disk images rk6.dsk and
 # rt11_symbol_games.dsk, and the second has its source, SPCINV.MAC. This version is that source
-# routine by routine, with its names; the screen goes out as the original's did, a tick's
-# output at a time, through the same 4800-baud line and as fast as the line sent it.
+# routine by routine, with its names. With -o the screen goes out as the original's did: a tick's
+# output at a time, through the same 4800-baud line and as fast as the line sent it, the program
+# held up by the line, the cursor seen. By default it is smoothed: each tick drawn at once, the
+# cursor hidden, the ticks evenly spaced at the pace the line gave on the average.
 #
 # Six rows of eight invaders march and drop bombs; your base fires up at them from behind six
 # barriers. 30 points for the top row down to 5 for the bottom one, 50-200 for a spaceship (200
@@ -24,16 +26,19 @@ set -u
 export LC_ALL=C
 
 usage() {
-    echo "usage: $0 [-b baud] [-t ticks] [-h]"
+    echo "usage: $0 [-o] [-b baud] [-t ticks] [-h]"
+    echo "  -o        the original's way: the screen at the line's pace, the cursor seen, the game held up"
+    echo "            by the line (by default: each tick drawn at once, smoothly, at the line's average pace)"
     echo "  -b baud   the terminal line's speed: 4800 (the default, the DVK's), 9600, ...; 0 - no limit"
     echo "  -t ticks  the clock's ticks a second: 50 (the default, RT-11 on a DVK) or 60 (DEC's in the US)"
     echo "keys: , . or arrows - move, Space or up - fire, Q - sound, Esc - end; then Return - again, Esc - quit"
     exit 0
 }
 
-declare -i BAUD=4800 HZ=50
-while getopts ":b:t:h" opt; do
+declare -i BAUD=4800 HZ=50 ORIG=0
+while getopts ":b:t:oh" opt; do
     case $opt in
+        o) ORIG=1 ;;
         b) [[ $OPTARG =~ ^[0-9]{1,6}$ ]] || usage; BAUD=10#$OPTARG ;;
         t) [[ $OPTARG == 50 || $OPTARG == 60 ]] || usage; HZ=$OPTARG ;;
         *) usage ;;
@@ -283,7 +288,7 @@ setin() { # SETIN COUNT: the invader's arms by its column and INSW
 invadr() { BUF+=$'\b '$IN1'-O-'$IN5' '; }
 
 move() { # MOVE: a row of invaders a step, when TCOUNT runs out; then DBOMB
-    local -i r5=0 r0 r3 i
+    local -i r5=0 r0 r3 i l0=${#BUF}
     if ((--TCOUNT == 0)); then
         TCOUNT=TIME
         while :; do
@@ -333,6 +338,7 @@ move() { # MOVE: a row of invaders a step, when TCOUNT runs out; then DBOMB
             ((r5)) && { TIME=r5; break; }
         done
     fi
+    ((ROW_OUT = ${#BUF} - l0))                     # (the row's output, for the smoothed pace)
     dbomb
 }
 
@@ -416,7 +422,7 @@ init0() {
     for ((r0 = 0; r0 < 6; r0++, i += 10)); do
         for ((r2 = 0; r2 < 10; r2++, i++)); do BARR[i]=STRNG; done
     done
-    gtim; CLOCK=GT NEXT_ABS=ABS
+    gtim; CLOCK=GT NEXT_ABS=ABS NEXT_US=NOW
 }
 
 init() {
@@ -430,6 +436,8 @@ init() {
     TWO=0 FOUR=0 BSUB='' DEADB=0 VMOVE=0 EFLAG=0 BFLAG=0 SHIPX=0
     DEAD=-1 NUMINV=NROWS*NCOLS BASEX=2 WLIMIT=WTIME TROW=TOP TCOUNT=NTIMES TIME=NTIMES SCOUNT=NSHIP HMOVE=1
     ((FMASK = (FMASK << 1) & 0xffff, BMASK = (BMASK << 1) & 0xffff)) # more fast bombs, more bombs
+    PACED=0                                        # (the wave's screen: not in the smoothed pace)
+    hide_cursor
     BUF=$CLRSCR
     cp 2 24; BUF+=$BASE
     cp 2 2; BUF+=$TITLE1$TITLE2
@@ -453,6 +461,7 @@ init() {
         disp
     done
     ((INSW = ~INSW & 0xffff))
+    PACED=1 PACE_S=0 PACE_I=0 PACE_K=0 PACE_N=(0 0 0 0) ROW_OUT=0 ROW_SHARE=0 # the pace anew with each wave
 }
 
 tick() { # COMMON, when the clock has come: one tick of everything
@@ -504,6 +513,7 @@ key() { # a key read in the loop: KTAB
 
 the_end() { # EXIT: the highest score kept; RETURN - 0, a new game; ESC - the screen cleared, 1
     local k
+    PACED=0
     if ((POINTS > PRVMAX)); then
         PRVMAX=POINTS
         [[ $TEST == 1 ]] || echo $PRVMAX > "$HIGH_FILE" 2>/dev/null
@@ -513,6 +523,7 @@ the_end() { # EXIT: the highest score kept; RETURN - 0, a new game; ESC - the sc
     BUF+=$AMSG
     ((BASEX = ${#AMSG} - 2))
     disp
+    show_cursor
     while :; do
         ttyin; k=$KEY
         [[ $k == $'\e' ]] && break
@@ -575,10 +586,16 @@ gtim() { # .GTIM: GT - the clock's ticks since midnight, their low word as TBLK+
     ((GT = ABS & 0xffff))
     return 0
 }
-declare -i GT=0 ABS=0 NEXT_ABS=0
+declare -i GT=0 ABS=0 NEXT_ABS=0 NEXT_US=0 TICK_US=0 SMOOTH=0 PACED=0 PACE_S=0 PACE_I=0 PACE_K=0 ROW_OUT=0 ROW_SHARE=0
+declare -ia PACE_N=()
 
 gtim_tick() { # COMMON's check: the clock past CLOCK - a tick, and CLOCK one further
     gtim
+    if ((SMOOTH)); then                            # smoothed: a tick 1/HZ after the last one, or later as the
+        ((NOW < NEXT_US)) && return 1              # line's pace has it (out), not on the clock's grid
+        ((TICK_US = NOW - NEXT_US < CTIME * 1000000 / HZ ? NEXT_US : NOW, NEXT_US = TICK_US + CTIME * 1000000 / HZ))
+        return 0
+    fi
     (((GT - CLOCK) & 0x8000)) && return 1
     ((CLOCK = (GT + CTIME) & 0xffff, NEXT_ABS = ABS + CTIME))
     return 0
@@ -593,6 +610,19 @@ out() { # the program's output: to the VT52 (a test) or through the line to toda
     vt52 "$1"
     if ((CT == 0)); then
         printf '%s' "${U_TEXT[@]}"
+        return 0
+    fi
+    if ((SMOOTH)); then
+        # Smoothed: drawn at once, and the next tick put off by the line's time for this output - spread out.
+        # In the original a row of invaders moving, about 100 characters, held all else up for 0.2 s; here
+        # its time is paid in equal parts by the ticks till the next row moves; the rest of the output, which
+        # comes in steps of 2 and 4 ticks (bombs, the spaceship), by the average of the last 4 ticks.
+        printf '%s' "${U_TEXT[@]}"
+        ((PACED)) || return 0
+        ((ROW_OUT && (ROW_SHARE = ROW_OUT * CT / (TCOUNT > 0 ? TCOUNT : 1)),
+          i = ${#1} - ROW_OUT, ROW_OUT = 0,
+          PACE_S += i - PACE_N[PACE_I], PACE_N[PACE_I] = i, PACE_I = (PACE_I + 1) % 4, PACE_K < 4 && PACE_K++,
+          t = TICK_US + ROW_SHARE + PACE_S * CT / PACE_K, t > NEXT_US && (NEXT_US = t)))
         return 0
     fi
     now_us                                         # each piece goes when the line has sent it
@@ -681,7 +711,11 @@ poll() { # .TTINR in the loop: a key if one is there, at once
         return 1
     fi
     local -i next d
-    ((next = T0 + ((NEXT_ABS - TICKS) * 1000000 + HZ - 1) / HZ)) # the next tick
+    if ((SMOOTH)); then
+        next=NEXT_US                               # the next tick
+    else
+        ((next = T0 + ((NEXT_ABS - TICKS) * 1000000 + HZ - 1) / HZ))
+    fi
     while :; do
         flush_line
         key_there && { read_key; return 0; }       # a key typed: taken at once, even behind time
@@ -751,7 +785,13 @@ read_key() { # a key that is there: KEY as the program would have it; arrows as 
 special_mode() {
     MODE=special
     [[ $TEST == 1 ]] || stty -echo -icanon -iexten
+    hide_cursor
 }
+# smoothed, today's cursor is hidden in the game (the VT52 could not hide it: it stood in the gap of the base) and
+# seen at the question after it
+hide_cursor() { ((SMOOTH)) || return 0; HIDDEN=1; printf '\e[?25l'; }
+show_cursor() { ((SMOOTH)) || return 0; HIDDEN=0; printf '\e[?25h'; }
+declare -i HIDDEN=0
 
 # the screen as the VT52 has it, for Ctrl-Z and fg: SCREEN[row], the cursor at CR, CC
 declare -a SCREEN=()
@@ -829,7 +869,7 @@ snore_us() { # sleeps $1 microseconds
 
 on_suspend() {
     line_drop
-    printf '\e[24;1H\r\n'
+    printf '\e[?25h\e[24;1H\r\n'
     stty $stty_g
     trap - TSTP
     kill -TSTP $$
@@ -838,6 +878,7 @@ on_suspend() {
 on_resume() { # (IFS may be read's empty one: a trap runs inside it)
     local IFS=$' \t\n'
     [[ $MODE == special ]] && stty -echo -icanon -iexten
+    ((HIDDEN)) && printf '\e[?25l'
     Q_TEXT=() Q_DUE=() QH=0 QT=0                   # the screen as it is to be, at once
     now_us; LF=NOW
     redraw
@@ -846,7 +887,7 @@ on_resume() { # (IFS may be read's empty one: a trap runs inside it)
 
 at_exit() {
     line_drop
-    printf '\e[0m\e[24;1H\r\n'
+    printf '\e[0m\e[?25h\e[24;1H\r\n'
     stty $stty_g 2>/dev/null
 }
 
@@ -875,6 +916,7 @@ main() {
     [[ -r $HIGH_FILE ]] && read -r h < "$HIGH_FILE"
     [[ $h =~ ^[0-9]{1,5}$ ]] && ((10#$h <= 65535)) && PRVMAX=10#$h
     ((BAUD)) && CT=10000000/BAUD
+    ((ORIG)) || SMOOTH=1
     local hms
     now_us; T0=NOW
     printf -v hms '%(%H %M %S)T' $((NOW / 1000000))

@@ -44,6 +44,7 @@ Expert one missile against three bombs. The highest score is kept in `~/.spcinv`
 
 | Option | |
 |---|---|
+| `-o` | the original's way: the screen drawn at the line's pace, the cursor seen, the game held up by the line (see below) |
 | `-b baud` | the terminal line's speed: 4800 (the default, as the DVK's 15IE-00-013 had it), 9600, ...; 0 - no limit |
 | `-t ticks` | the clock's ticks a second: 50 (the default: RT-11 on a DVK) or 60 (as on 60-Hz mains) |
 | `-h` | the options and the keys |
@@ -80,13 +81,22 @@ the clock as it started), and its ways - a missile cleaning the smoke of an expl
 itself for that tick; from the third wave on every chance of a bomb is taken (its mask shifted to nothing - "NEVER
 GETS TO ZERO", says the comment, but it does); the top row always drops fast bombs.
 
-The time is the original's too: the game moves at the clock's ticks, at most one a tick, and its output goes out
-through a 4800-baud line with RT-11's 64-character buffer - on the screen a few characters at a time, as the line
-sent them, not a tick's output at once. When a tick has more to print than the buffer takes, the program waits for
-the line, as it did; keys typed meanwhile wait too, and are taken at the next pass of its loop. Side by side with
-the original in `rt11play.py` at 4800 baud, the base goes as far and stops as late after Space.
+With `-o` the time is the original's too: the game moves at the clock's ticks, at most one a tick, and its output
+goes out through a 4800-baud line with RT-11's 64-character buffer - on the screen a few characters at a time, as
+the line sent them, the cursor going from one thing to the next as on the VT52 (which could not hide it; it comes to
+rest in the gap of the base). When a tick has more to print than the buffer takes, the program waits for the line,
+as it did; keys typed meanwhile wait too, and are taken at the next pass of its loop. Side by side with the original
+in `rt11play.py` at 4800 baud, the base goes as far and stops as late after Space. It is jerky, as the original was
+at that speed: the invaders move a row at a time, and a row is about 100 characters - 0.2 s of the line, in which
+nothing else moves; so the base goes in steps of about 33 ms with a stop of 0.23 s every seven or eight of them.
 
-Not as the original: today's arrows are taken for `,` `.` Space and a stop (the original took Esc as the end); small
+By default the same game is smoothed. Each tick is drawn at once and the cursor is hidden. The game keeps the line's
+pace, but spread evenly: a row's 0.2 s are paid in equal parts by the ticks till the next row moves, the rest of the
+output by the average of the last four ticks - so with all the invaders there the base goes a column every 60-65 ms,
+about as far a second as with `-o`, without the stops; as the invaders are shot, the game goes faster, as the
+original did. `-b 0` takes the line away: 50 ticks a second, as the program would go with no terminal to wait for.
+
+Not as the original (with `-o` too): today's arrows are taken for `,` `.` Space and a stop (the original took Esc as the end); small
 letters are taken as capitals, as the 15IE-00-013's KOI-7 N2 keyboard sent them; an empty answer to the level is
 asked again (the original took the next line for it); the highest score is a text file, not `SPCINV.DAT`.
 
