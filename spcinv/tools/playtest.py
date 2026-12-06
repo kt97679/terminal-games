@@ -6,7 +6,7 @@ the level asked (again after a wrong answer, small letters taken), the instructi
 moved by , . and the arrows, a missile fired, an invader shot (the score), Esc and the question, Return - a new game,
 Esc - the end, the highest score kept and shown, Ctrl-Z and fg, Ctrl-C, the terminal as it was; at 4800 baud with -o
 the original's way (the screen at the line's pace, the cursor seen, the game held up), and by default smoothed (each
-tick at once, the cursor hidden, the base going evenly at about the same speed).
+tick at once, the cursor hidden, the base going evenly at about the same speed, a missile ! in its gap when ready).
 
 usage: playtest.py      (needs pyte)
 """
@@ -42,8 +42,15 @@ def check(name, ok, info=''):
 
 
 def base(t):
-    """the base's column, from the bottom line"""
-    return t.lines()[23].find('-- --')
+    """the base's column, from the bottom line (-- --, or --!-- smoothed with a missile ready)"""
+    m = re.search(r'--[ !]--', t.lines()[23])
+    return m.start() if m else -1
+
+
+def gap(t):
+    """what is in the gap of the base"""
+    b = base(t)
+    return t.lines()[23][b + 2] if b >= 0 else None
 
 
 def score(t):
@@ -159,8 +166,10 @@ for opts in (['-o'], []):
               '%d pieces, half up to %d bytes, 99%% of the pauses up to %.0f ms' %
               (len(ch), sizes[len(sizes) // 2], 1000 * gaps[len(gaps) * 99 // 100]))
         check('4800 baud, -o: the cursor seen, as on the VT52', b'\x1b[?25l' not in t.raw and not t.screen.cursor.hidden)
+        check('4800 baud, -o: the gap of the base empty (the cursor stands there)', gap(t) == ' ')
     else:
         check('4800 baud, smoothed: the cursor hidden', t.screen.cursor.hidden)
+        check('4800 baud, smoothed: no missile ready in the hangar', gap(t) == ' ', repr(gap(t)))
     for attempt in range(3):         # (again if a bomb hit the base on its way)
         steps = []
         os.write(t.fd, b'.')
@@ -182,6 +191,8 @@ for opts in (['-o'], []):
         check('4800 baud, smoothed: the base as fast as with -o', 0.75 < speed[o] / speed['-o'] < 1.33,
               '%.1f and %.1f columns a second' % (speed[o], speed['-o']))
     check('4800 baud, %s: . moves the base, Space stops it' % o, b1 >= 30 and base(t) == b1, '%d %d' % (b1, base(t)))
+    if not opts:
+        check('4800 baud, smoothed: out of the hangar, a missile ready in the gap', gap(t) == '!', repr(gap(t)))
     gun, seen = b1 + 2, []
     above = ''.join(t.lines()[r][gun] for r in (21, 22))
     for i in range(3):
@@ -211,7 +222,7 @@ t.send('clear; fg\r')
 run(t, 0.3)
 again = t.lines()
 check('Ctrl-Z and fg: the screen drawn again', again[1] == before[1] and sum(l.count('-O-') for l in again) == 48
-      and again[21].count('#') > 20 and again[23].find('-- --') >= 0)
+      and again[21].count('#') > 20 and base(t) >= 0)
 check('Ctrl-Z and fg: the cursor hidden again', t.screen.cursor.hidden)
 send(t, '\x03', 1.0)
 t.send('echo back$((20 + 22))\r')

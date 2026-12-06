@@ -64,14 +64,14 @@ Expert one missile against three bombs. The highest score is kept in `~/.spcinv`
 ## Playing
 
 Six rows of eight invaders march left and right and step down at the edges, dropping bombs `O`; your base `-- --`
-fires missiles `!` from behind six barriers, which bombs and missiles wear away (`#` `*` `+` `-`) and invaders wipe
-out as they come down on them. An invader is worth 30 points in the top row down to 5 in the bottom one; a spaceship
-crossing the top, 50 to 200, and 200 more for a fast one `=*>>>`. The fewer invaders are left in the row that moves,
-the faster they march. Each base hit costs one of the three; a new one waits at the left in its hangar until you
-move it out (or for 120 ticks). In its hangar, and in the first columns out of it, the base does not fire: Space
-only stops it there. Missiles fly one at a time at Expert, two at Intermediate, three at Beginner, a short while
-apart; one fired from under a barrier hits the barrier. Shoot a whole wave and the next comes, with more bombs and more fast ones - and one
-more base.
+(`--!--` with a missile ready, by default) fires missiles `!` from behind six barriers, which bombs and missiles
+wear away (`#` `*` `+` `-`) and invaders wipe out as they come down on them. An invader is worth 30 points in the
+top row down to 5 in the bottom one; a spaceship crossing the top, 50 to 200, and 200 more for a fast one `=*>>>`.
+The fewer invaders are left in the row that moves, the faster they march. Each base hit costs one of the three; a
+new one waits at the left in its hangar until you move it out (or for 120 ticks). In its hangar, and in the first
+columns out of it, the base does not fire: Space only stops it there. Missiles fly one at a time at Expert, two at
+Intermediate, three at Beginner, a short while apart; one fired from under a barrier hits the barrier. Shoot a whole
+wave and the next comes, with more bombs and more fast ones - and one more base.
 
 ## How close to the original
 
@@ -90,15 +90,18 @@ in `rt11play.py` at 4800 baud, the base goes as far and stops as late after Spac
 at that speed: the invaders move a row at a time, and a row is about 100 characters - 0.2 s of the line, in which
 nothing else moves; so the base goes in steps of about 33 ms with a stop of 0.23 s every seven or eight of them.
 
-By default the same game is smoothed. Each tick is drawn at once and the cursor is hidden. The game keeps the line's
+By default the same game is smoothed. Each tick is drawn at once and the cursor is hidden; in its place, the gap of
+the base, a missile `!` shows while one is ready to fire (`--!--`) - not in the hangar, and at Expert not while its one
+missile flies. The game keeps the line's
 pace, but spread evenly: a row's 0.2 s are paid in equal parts by the ticks till the next row moves, the rest of the
 output by the average of the last four ticks - so with all the invaders there the base goes a column every 60-65 ms,
 about as far a second as with `-o`, without the stops; as the invaders are shot, the game goes faster, as the
 original did. `-b 0` takes the line away: 50 ticks a second, as the program would go with no terminal to wait for.
 
-Not as the original (with `-o` too): today's arrows are taken for `,` `.` Space and a stop (the original took Esc as the end); small
-letters are taken as capitals, as the 15IE-00-013's KOI-7 N2 keyboard sent them; an empty answer to the level is
-asked again (the original took the next line for it); the highest score is a text file, not `SPCINV.DAT`.
+Not as the original (with `-o` too): today's arrows are taken for `,` `.` Space and a stop (the original took Esc as
+the end); small letters are taken as capitals, as the 15IE-00-013's KOI-7 N2 keyboard sent them; an empty answer to
+the level is asked again (the original took the next line for it); the highest score is a text file, not
+`SPCINV.DAT`.
 
 ## How it was checked
 

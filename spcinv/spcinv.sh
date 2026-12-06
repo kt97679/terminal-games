@@ -617,6 +617,7 @@ out() { # the program's output: to the VT52 (a test) or through the line to toda
         # In the original a row of invaders moving, about 100 characters, held all else up for 0.2 s; here
         # its time is paid in equal parts by the ticks till the next row moves; the rest of the output, which
         # comes in steps of 2 and 4 ticks (bombs, the spaceship), by the average of the last 4 ticks.
+        ((PACED)) && gun
         printf '%s' "${U_TEXT[@]}"
         ((PACED)) || return 0
         ((ROW_OUT && (ROW_SHARE = ROW_OUT * CT / (TCOUNT > 0 ? TCOUNT : 1)),
@@ -634,6 +635,20 @@ out() { # the program's output: to the VT52 (a test) or through the line to toda
     LF=t
     line_wait $((LF - 64 * CT))                    # RT-11's buffer full: the program waits for the line
     return 0
+}
+
+gun() { # smoothed: a missile ! in the gap of the base while it can fire, or one fired is still there (the VT52's
+    local -i g=BASEX+1 r5 # cursor stood in the gap); after a tick's output, the cursor parked in the gap
+    local row=${SCREEN[23]} want=' '
+    ((CR == 23 && CC == g)) || return 0
+    [[ ${row:g-2:2} == -- && ${row:g+1:2} == -- && ${row:g:1} == [' !'] ]] || return 0 # the base there, whole
+    for ((r5 = NMIM1; r5 >= 0; r5--)); do
+        ((UPX[r5] == BASEX + 2 && UPY[r5] == 24)) && want='!' # fired, not yet on its way
+        ((UPX[r5] == 0 && OKFIRE && BASEX >= 8 && !DEADB)) && want='!' # FIRE would fire
+    done
+    [[ ${row:g:1} == "$want" ]] && return 0
+    SCREEN[23]=${row:0:g}$want${row:g+1}
+    U_TEXT+=("$want"$'\b') U_LEN+=(0)
 }
 
 # the line: what the program printed goes out a piece at a time, as the line would have sent it
