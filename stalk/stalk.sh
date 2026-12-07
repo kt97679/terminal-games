@@ -185,10 +185,12 @@ NOPE=' Н Е Л Ь З Я ! ! !'
 CURSED='НА ЭТОЙ ШТУКЕ ЗАКЛЯТИЕ'
 TITLE=' ██ Б Р О Д Я Г А ██       ' # the blocks are code 177
 ASK='ЗАГАДАЙТЕ ЧИСЛО. МОЖЕТ БЫТЬ, ОНО ВАМ ПРИГОДИТСЯ... ТАМ... '
+BADINT='BАД ИНТЕГЕР' # the Pascal runtime's "Bad integer", its small letters shown as KOI-7's capital Cyrillic
 
 # -e: the English of every Russian text above and below, by the Russian text (msg looks it up); tools/encheck.py
 # checks that every text has its English and that it fits where the Russian stood
 declare -A EN=(
+    [$'BАД ИНТЕГЕР']=$'Bad integer'
     [$'МЫШЕЛОТ (В СОБСТВЕННОМ СОКУ)']=$'A MOUSALOT (IN ITS OWN JUICE)'
     [$'НАДПИСЬ "ЗДЕСЬ БЫЛ ВАСЯ"(ЗДЕСЬ ВАСЯ И ОСТАЛСЯ)']=$'AN INSCRIPTION "VASYA WAS HERE"(AND HERE VASYA STAYED)'
     [$'ГРУДА КАМНЕЙ.']=$'A PILE OF STONES.'
@@ -337,6 +339,8 @@ declare -i turns=0
 screen=title # title, number, game, help or boss: what to redraw after ctrl-z and fg
 keys_queue=()
 numline=''   # the number as it is being typed
+numtext=''   # the lines of it typed before, each with its line end
+declare -i NUMVAL=0 NUMBAD=0
 declare -i NOW=0 GEN_T0=0
 # when the original (at about 500000 instructions a second, a DVK) showed the messages of
 # the dungeon generation, in microseconds after it got the number: the skeletons take
@@ -1590,7 +1594,7 @@ title() {
     # space starts the number (any other key is still only the end of the count).
     screen=number
     show_cursor
-    numline=''
+    numline='' numtext=''
     [[ $k == [0-9+\ -] ]] && { numline=$k; printf '%s' "$k"; }
     n=''
     while [[ -z $n ]]; do
@@ -1598,8 +1602,8 @@ title() {
         case $k in
             $'\n'|$'\r')
                 printf '\r\n'
-                [[ $numline =~ ^[[:space:]]*$ ]] && { numline=''; continue; } # Pascal reads on
-                [[ $numline =~ ^[[:space:]]*([-+]?[0-9]+) ]] && n=${BASH_REMATCH[1]} || n=0 ;;
+                numtext+=$numline$'\n' numline=''
+                read_integer && n=$NUMVAL ;;      # (nothing but blanks and signs yet: it reads on)
             $'\x7f'|$'\b')
                 [[ -n $numline ]] && { numline=${numline%?}; printf '\b \b'; } ;;
             $'\x15') # ctrl-u
@@ -1610,10 +1614,40 @@ title() {
         esac
     done
     hide_cursor
-    n=${n#+}
-    [[ $n == -* ]] && n=-$((10#${n#-} % 65536)) || n=$((10#$n % 65536))
-    SEEDHI=$(((n + 65536) & 65535))
+    ((NUMBAD)) && { msg "$BADINT"; flush_screen; } # (the dungeon's first clear follows at once, as it did)
+    SEEDHI=NUMVAL
     screen=game
+}
+
+read_integer() {
+    # The Pascal runtime's read of an integer (051742) from numtext, the lines typed: blanks, '+' and ',' are
+    # skipped, '-' (any of them) makes it negative, line ends too - it reads on; then digits, added up in 16 bits.
+    # Bad integer (NUMBAD) when the first other character is not a digit (the value is 0), or when its overflow
+    # check (r x 8 + r x 2, each in 16 bits, carrying) catches one - it misses many. Returns 1 if it reads on.
+    local s=$numtext c
+    local -i i=0 n=${#numtext} r neg=0 t
+    NUMBAD=0
+    while ((i < n)); do
+        c=${s:i:1}
+        if [[ $c == [$' \n+,'] ]]; then
+            ((i++))
+        elif [[ $c == - ]]; then
+            ((neg = 1, i++))
+        else
+            break
+        fi
+    done
+    ((i < n)) || return 1
+    if [[ $c != [0-9] ]]; then
+        ((NUMVAL = 0, NUMBAD = 1))
+        return 0
+    fi
+    ((r = c, i++))
+    while ((i < n)) && [[ ${s:i:1} == [0-9] ]]; do
+        ((t = (r * 8 & 65535) + (r * 2 & 65535), t > 65535 && (NUMBAD = 1), r = (t + ${s:i:1}) & 65535, i++))
+    done
+    ((NUMVAL = neg ? -r & 65535 : r))
+    return 0
 }
 
 patch() {

@@ -251,5 +251,39 @@ t.wait_exit(5)
 check('-e: death, the victim\'s ordinal, the score', ok and right and not t.alive, m.group(0) if m else '')
 t.cleanup()
 
+# the number, read as the original's Pascal runtime read it: the dungeon it gives, against the plain number's
+def first_state(lines, opts=()):
+    dump = '/tmp/stalk-playtest-dump'
+    if os.path.exists(dump):
+        os.remove(dump)
+    t = Terminal(['bash', STALK] + list(opts), tag='stalkplay', env={'STALK_COUNT': '7', 'STALK_DUMP': dump})
+    wait_text(t, 'THINK OF A NUMBER' if '-e' in opts else 'ЗАГАДАЙТЕ')
+    t.send('x')
+    run(t, 0.1)
+    for line in lines:
+        send_utf8(t, line + '\r')
+        run(t, 0.2)
+    wait_text(t, 'BACKPACK' if '-e' in opts else 'РЮКЗАК')
+    run(t, 0.3)
+    raw = bytes(t.raw)
+    finish(t)
+    t.cleanup()
+    return (open(dump).readline() if os.path.exists(dump) else None), raw
+
+
+zero, raw0 = first_state(['0'])
+bad, raw = first_state(['abc'])
+check('a line with no number: Bad integer, the dungeon of 0', bad == zero and 'BАД ИНТЕГЕР'.encode() in raw and
+      'BАД ИНТЕГЕР'.encode() not in raw0)
+lone, raw = first_state(['-', '5'])
+minus5, _ = first_state(['-5'])
+check('a lone sign reads on: -, Enter, 5 is -5', lone == minus5 and lone != zero)
+over, raw = first_state(['70000'])
+wrapped, raw2 = first_state(['4464'])
+check('70000: 4464, and its overflow check says Bad integer', over == wrapped and 'BАД ИНТЕГЕР'.encode() in raw and
+      'BАД ИНТЕГЕР'.encode() not in raw2)
+bad, raw = first_state(['abc'], ('-e',))
+check('-e: Bad integer as the runtime wrote it', b'Bad integer' in raw)
+
 print('%d of %d passed' % (sum(results), len(results)))
 sys.exit(0 if all(results) else 1)

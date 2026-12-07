@@ -63,10 +63,17 @@ messages scroll the whole screen, as on the original.
 2. Keys already typed are thrown away. Then the game counts 0, 1, ... 2500, 0,
    ... while waiting for a key; that key is not shown and is not part of the
    number. The count becomes the low word of the random seed.
-3. A number is read as a line, with echo (RT-11 line input). It becomes the
-   high word of the seed (modulo 65536, so -3 is 65533 and 70000 is 4464).
-   Reading stops at the first non-digit; a line with no number is 0. An empty
-   line keeps waiting.
+3. A number is read as a line, with echo (RT-11 line input), by the Pascal
+   runtime (`051742`). Blanks, line ends, `+` and `,` are skipped and any `-`
+   makes it negative, so a line of nothing else reads on (`-`, Enter, `5` is
+   -5; an empty line keeps waiting). Then digits, added up in 16 bits (so -3
+   is 65533 and 70000 is 4464), up to the first non-digit. If the first other
+   character is not a digit, the runtime writes `Bad integer` (on the screen
+   `BАД ИНТЕГЕР`: KOI-7 shows the small letters as capital Cyrillic ones) and
+   the number is 0. It writes the same when its overflow check catches one -
+   r × 8 + r × 2 for each digit, the two in 16 bits, carrying: 70000, but not
+   65536 or 99999 - and keeps the number. The screen is cleared for the
+   dungeon at once. The number becomes the high word of the seed.
 4. The dungeon is generated (section 4) and play begins (section 5).
 
 ## 3. Random numbers

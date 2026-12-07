@@ -24,7 +24,7 @@ takes `STALK.SAV` and `XONIX.SAV` from `games.dsk`, and makes `STALK.MEM`, the l
 | `shcheck.py` | plays `stalk.sh` and the model side by side, compares the state after every turn, and the screen with `--original-screen` (`stalk.sh -o`); `--difficulty` for `-d`; `--english` for `-e` (the map, the panel and the rows the messages take) |
 | `encheck.py` | `stalk.sh -e` read from the script: every Russian text has its English, which fits where the Russian stood, and ENGLISH.md quotes them right; `--list` prints them side by side |
 | `batch-sh.sh first last [options]` | many `shcheck.py` games, results in `runs-sh/`; the options go to every game |
-| `playtest.py` | `stalk.sh` as a player meets it: quitting, Ctrl-C, Ctrl-Z, a small terminal, keys, death, the next dungeon, the boss key; the title, the help, junk, death and quitting in English |
+| `playtest.py` | `stalk.sh` as a player meets it: quitting, Ctrl-C, Ctrl-Z, a small terminal, keys, death, the next dungeon, the boss key; the title, the help, junk, death and quitting in English; the number read as the original's runtime read it (`Bad integer`, a lone sign, its overflow check) |
 | `human.py` | the pseudo-terminal harness used by those two |
 | `bot.py` | a player with a sensible strategy that sees only what you see (`--cheat`: knows the map); plays many games, reports wins, depth, causes of death, where energy goes |
 | `artifacts.py` | plays with `bot.py` and checks every screen for artifacts (`--fixed`: through `stalk.sh`, looking at its own screen; `--difficulty`) |
