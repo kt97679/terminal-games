@@ -1,7 +1,7 @@
 # Terminal games
 
-Games from the terminals of PDP-11 computers and their Soviet clones, playable again in a modern terminal: each is
-one bash script, as close to the original as could be made.
+Games from the terminals of PDP-11 computers and their Soviet clones, and the PDP-1's Spacewar!, playable again in a
+modern terminal: each is one bash script, as close to the original as could be made.
 
 | Game | The original |
 |---|---|
@@ -20,6 +20,7 @@ one bash script, as close to the original as could be made.
 | [Tetris](tet85/) | TET85, "GAME BY PAJITNOV A.L.", (C) ВЦ АН СССР 1985: Pascal, RT-11, a VT52 |
 | [Stado (СТАДО)](stado/) | STADO, «Стадо» by А.Л. Пажитнов (touches by Р.А. Бронштейн), 1988: Pascal, RT-11, the 15IE-00-013; in Russian |
 | [Adventure (ADVENT)](advent/) | ADVENT, Crowther and Woods' Colossal Cave (the 350-point version) in Russian, 1991: FORTRAN IV, RT-11, the DVK |
+| [Spacewar!](spacewar/) | Spacewar! 3.1 by Steve Russell and the MIT team, 24 Sep 1962: the PDP-1 and its Type 30 display, drawn in braille dots |
 | [Lines](lines/) | Color Lines, Gamos 1992 (DOS): its rules and random numbers, after a reconstruction of LINES.EXE |
 | [2048](2048/) | not a port: the puzzle of Gabriele Cirulli, 2014, written in bash with its rules |
 | [Snake](snake/) | not a port: a game in C and curses, 2013 |
@@ -50,11 +51,17 @@ DOCKER, Space Invaders, Jumping Jack, Tetris, Stado and Adventure come from the 
 another disk); each one's `tools/` fetches the program, runs it in the same emulator and compares the bash version
 with it.
 
+Spacewar! is the PDP-1's: its paper tape (Steve Russell's, at bitsavers.org) is run in an emulated PDP-1 by
+[`spacewar/tools/`](spacewar/tools/), which fetches it and compares `spacewar.sh` with it point for point.
+
 ## License
 
 The games, the tools and the documents of this repository are under the [MIT License](LICENSE), except:
 
 - `ftp.nvg.ntnu.no/`: the original DECUS sources, kept as they were distributed;
 - `snake/sna.c`: the GNU General Public License, version 2, as its header says.
+
+Spacewar! is in the public domain; its credit paragraph is in [`spacewar/README.md`](spacewar/README.md) and in
+`spacewar.sh`.
 
 The original games remain their authors'.

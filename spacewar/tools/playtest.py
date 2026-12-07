@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kirill Timofeev
+"""playtest.py - spacewar.sh as players meet it, in a pseudo-terminal: -h and wrong options, a terminal too small,
+the scope and the console at 80x24 and at larger sizes (the panel beside the scope or a line under it), the ships
+where the tape puts them, the pace (a frame as long as on the PDP-1), the keys as a terminal sends them (each held
+a moment) and by the kitty keyboard protocol (held from press to release; the protocol asked for, set and given
+back), hyperspace, the sense switches flipped, Space to stop and go on, a game's end with -c (the score, the halt,
+Space), Esc, Ctrl-C, Ctrl-Z and fg, the terminal as it was.
+
+usage: playtest.py      (needs pyte)
+"""
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'stalk', 'tools'))
+from human import Terminal  # noqa: E402
+
+SH = os.environ.get('SPACEWAR_SH', os.path.join(HERE, '..', 'spacewar.sh'))
+ENV = {'SPACEWAR_STATS': '1'}
+results = []
+
+
+def run(t, secs):
+    end = time.time() + secs
+    while time.time() < end and t.alive:
+        t.pump(0.02)
+
+
+def screen(t):
+    return '\n'.join(l.rstrip() for l in t.lines())
+
+
+def send(t, s, secs=0.3):
+    os.write(t.fd, s.encode())
+    run(t, secs)
+
+
+def check(name, ok, info=''):
+    results.append(bool(ok))
+    print('%s %-60s %s' % ('ok  ' if ok else 'FAIL', name, info))
+
+
+def cw(t):
+    m = re.search(r'cw (\d{6})', screen(t))
+    return m.group(1) if m else None
+
+
+def dots(t, rows=None, cols=None):
+    """the braille cells with dots: (row, col)"""
+    out = set()
+    for y, l in enumerate(t.lines()):
+        for x, c in enumerate(l):
+            if 0x2801 <= ord(c) <= 0x28ff and (rows is None or y in rows) and (cols is None or x in cols):
+                out.add((y, x))
+    return out
+
+
+def ended(t, secs=3):
+    end = time.time() + secs
+    while time.time() < end and not os.path.exists(t.state_file + '.exit'):
+        t.pump(0.05)
+    run(t, 0.4)
+    ok = os.path.exists(t.state_file + '.exit')
+    same = ok and open(t.state_file + '.before').read() == open(t.state_file + '.after').read()
+    return ok, same
+
+
+def kitty(t):
+    """answer the probe as a terminal with the kitty keyboard protocol does"""
+    end = time.time() + 3
+    while time.time() < end and b'\x1b[?u' not in t.raw:
+        t.pump(0.02)
+    os.write(t.fd, b'\x1b[?0u\x1b[?62;22c')
+
+
+# 1. -h, wrong options, a small terminal
+p = subprocess.run(['bash', SH, '-h'], capture_output=True, text=True)
+check('-h prints the options and the keys', p.returncode == 0 and '-s switches' in p.stdout and 'Esc' in p.stdout)
+for bad in (['-s', '7'], ['-g', '0'], ['-g', '32'], ['-m', '5'], ['-z']):
+    p = subprocess.run(['bash', SH] + bad, capture_output=True, text=True)
+    check('%s is refused' % ' '.join(bad), 'usage' in p.stdout)
+t = Terminal(['bash', SH], tag='sw-small', cols=79, rows=24, env=ENV)
+t.wait_exit(5) if hasattr(t, 'wait_exit') else run(t, 2)
+check('a 79x24 terminal is refused', 'at least 80x24' in screen(t))
+t.cleanup()
+
+# 2. the screen at 80x24: the console at the right, the ships where the tape starts them, the pace
+t = Terminal(['bash', SH], tag='sw', env=ENV)
+run(t, 1.5)
+s = screen(t)
+check('the console: the title, the scores, the switches, the keys',
+      'SPACEWAR! 3.1' in s and re.search(r'Needle\s+0', s) and re.search(r'Wedge\s+0', s) and
+      'switches . . . . . .' in s and 'A D  S  W  Q' in s, '')
+d = dots(t)
+needle = [p for p in d if p[0] <= 7 and 30 <= p[1] <= 52]
+wedge = [p for p in d if p[0] >= 15 and 5 <= p[1] <= 26]
+check('the Needle at the upper right, the Wedge at the lower left', len(needle) >= 3 and len(wedge) >= 3,
+      '%d, %d cells' % (len(needle), len(wedge)))
+check('the sun at the centre', len([p for p in d if 9 <= p[0] <= 14 and 25 <= p[1] <= 32]) >= 1)
+check('no keys, no buttons', cw(t) == '000000', cw(t))
+n0 = t.raw.count(b'cw ')
+run(t, 4.0)
+fps = (t.raw.count(b'cw ') - n0) / 4.0
+check('the pace: about 21 frames a second, as the PDP-1 drew them', 17 <= fps <= 24, '%.1f' % fps)
+
+# 3. the keys as a terminal sends them: each held a moment
+send(t, 's', 0.06)
+a = cw(t)
+run(t, 0.4)
+check('s: the Needle\'s thrust for a moment, then off', a == '100000' and cw(t) == '000000', '%s then %s' % (a, cw(t)))
+send(t, 'K', 0.06)
+check('K (a capital): the Wedge\'s thrust', cw(t) == '000002', cw(t))
+run(t, 0.4)
+send(t, 'w', 0.06)
+check('w: the Needle fires', cw(t) == '040000', cw(t))
+run(t, 0.4)
+box = dots(t, rows=range(0, 12), cols=range(33, 53))     # the Needle (it has fallen a little) and some stars
+send(t, 'q', 0.06)
+check('q: both of the Needle\'s turn buttons, hyperspace', cw(t) == '600000', cw(t))
+run(t, 0.5)
+gone = box - dots(t, rows=range(0, 12), cols=range(33, 53))
+check('the Needle gone into hyperspace', len(gone) >= 3, '%d of %d cells there gone' % (len(gone), len(box)))
+send(t, 'adjl', 0.06)
+check('a d j l together: four buttons', cw(t) == '600014', cw(t))
+run(t, 0.4)
+send(t, '1', 0.3)
+send(t, '5', 0.3)
+check('1 and 5 flip sense switches 1 and 5', 'switches 1 . . . 5 .' in screen(t))
+send(t, '1', 0.1)
+send(t, '5', 0.3)
+check('and back', 'switches . . . . . .' in screen(t))
+
+# 4. Space stops and goes on; Esc ends; the terminal as it was
+send(t, ' ', 0.4)
+s1 = screen(t)
+run(t, 0.6)
+check('Space: stopped, the message, nothing moves', 'stopped - Space goes on' in s1 and screen(t) == s1)
+send(t, ' ', 0.6)
+check('Space again: on', 'stopped' not in screen(t) and screen(t) != s1)
+send(t, '\x1b', 0.1)
+ok, same = ended(t)
+check('Esc: the end, the terminal as it was', ok and same)
+t.cleanup()
+
+# 5. the kitty keyboard protocol: asked, set, held keys, given back
+t = Terminal(['bash', SH], tag='sw-kitty', env=ENV)
+kitty(t)
+run(t, 1.0)
+check('the protocol asked and set (report all keys, their release)', b'\x1b[>11u' in t.raw)
+send(t, '\x1b[115u', 0.8)
+a = cw(t)
+send(t, '\x1b[115;1:2u', 0.3)
+b = cw(t)
+send(t, '\x1b[115;1:3u', 0.3)
+check('s pressed: thrust held, through its repeats, until released',
+      a == '100000' and b == '100000' and cw(t) == '000000', '%s %s %s' % (a, b, cw(t)))
+send(t, '\x1b[106u', 0.1)
+send(t, '\x1b[105u', 0.5)
+a = cw(t)
+send(t, '\x1b[106;1:3u', 0.3)
+check('j and i held together, then j let go', a == '000011' and cw(t) == '000001', '%s %s' % (a, cw(t)))
+send(t, '\x1b[105;1:3u', 0.2)
+send(t, '\x1b[50u\x1b[50;1:3u', 0.4)
+check('2 by the protocol flips switch 2', 'switches . 2 . . . .' in screen(t))
+send(t, '\x1b[27u', 0.1)
+ok, same = ended(t)
+check('Esc by the protocol: the end, the protocol given back', ok and same and t.raw.rfind(b'\x1b[<u') >
+      t.raw.rfind(b'\x1b[>11u'))
+t.cleanup()
+
+# 6. a larger terminal: the scope larger; a wide and low one: the line under it
+t = Terminal(['bash', SH], tag='sw-big', cols=160, rows=50, env=ENV)
+run(t, 1.5)
+d = dots(t)
+check('160x50: the scope 100x50 cells, the console at its right', max(p[1] for p in d) - min(p[1] for p in d) > 80 and
+      'SPACEWAR! 3.1' in screen(t) and t.lines()[1].find('SPACEWAR') > 100)
+send(t, '\x03', 0.1)
+ok, same = ended(t)
+check('Ctrl-C: the end, the terminal as it was', ok and same)
+t.cleanup()
+t = Terminal(['bash', SH], tag='sw-low', cols=100, rows=40, env=ENV)
+run(t, 1.5)
+w = max(p[1] for p in dots(t)) - min(p[1] for p in dots(t)) + 1
+check('100x40: the scope 78 cells wide, the console a line under it',
+      re.search(r'Needle 0  Wedge 0  switches', t.lines()[39]) and 'SPACEWAR! 3.1' not in screen(t) and
+      60 <= w <= 78, 'the dots %d wide' % w)
+send(t, '\x1b', 0.1)
+ok, same = ended(t)
+check('Esc, the terminal as it was', ok and same)
+t.cleanup()
+
+# Ctrl-Z and fg, from a shell
+t = Terminal(['bash', '--norc', '-i'], tag='sw-shell', env=ENV)
+run(t, 0.5)
+t.send('bash %s\r' % SH)
+run(t, 2.0)
+mark = len(t.raw)
+send(t, '\x1a', 0.6)
+check('Ctrl-Z: the shell, its screen back, the cursor seen',
+      not t.screen.cursor.hidden and b'\x1b[?1049l' in t.raw[mark:])
+t.send('fg\r')
+run(t, 1.0)
+check('fg: the game drawn again, the cursor hidden', len(dots(t)) > 10 and t.screen.cursor.hidden)
+send(t, '\x1b', 0.5)
+t.send('echo back$((20 + 22))\r')
+run(t, 0.5)
+check('Esc: back at the shell', 'back42' in screen(t))
+t.cleanup()
+
+# 7. -c: the game's end, the score in the console's lights, the halt, Space (no buttons: the ships fall together)
+t = Terminal(['bash', SH, '-c'], tag='sw-c', env=ENV)
+end = time.time() + 45
+while time.time() < end and 'goes on' not in screen(t):
+    t.pump(0.1)
+s = screen(t)
+check('-c: after a game the score, the machine halted', 'Needle 0  Wedge 0 - Space goes on' in s, '')
+run(t, 0.5)
+check('halted: nothing moves', screen(t) == s)
+send(t, ' ', 1.0)
+check('Space: the next game', 'goes on' not in screen(t) and len(dots(t)) > 10)
+send(t, '\x1b', 0.1)
+ok, same = ended(t)
+check('Esc', ok and same)
+t.cleanup()
+
+print('playtest: %d of %d checks passed' % (sum(results), len(results)))
+sys.exit(0 if all(results) else 1)
