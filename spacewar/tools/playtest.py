@@ -17,6 +17,8 @@ import subprocess
 import sys
 import time
 
+import pyte
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'stalk', 'tools'))
 from human import Terminal  # noqa: E402
@@ -128,8 +130,16 @@ run(t, 0.5)
 gone = box - dots(t, rows=range(0, 12), cols=range(33, 53))
 check('the Needle gone into hyperspace', len(gone) >= 3, '%d of %d cells there gone' % (len(gone), len(box)))
 send(t, 'adjl', 0.1)
-check('a d j l together: four buttons', cw(t) == '600014', cw(t))
+check('a d j l together: each turn lets go of the other, the last ones count', cw(t) == '200004', cw(t))
 run(t, 0.4)
+for a, b, word, name in (('a', 'd', '200000', 'A, then D at once: only D (not hyperspace)'),
+                         ('\x1b[D', '\x1b[C', '000004', 'left, then right at once: only right'),
+                         ('j', '\x1b[C', '000004', 'J, then the right arrow: only the arrow'),
+                         ('d', 's', '300000', 'D, then S: the turn and the thrust both')):
+    send(t, a, 0.05)
+    send(t, b, 0.07)
+    check(name, cw(t) == word, cw(t))
+    run(t, 0.4)
 for keys, word, name in (('\x1b[D', '000010', 'the left arrow: the Wedge turns left'),
                          ('\x1bOC', '000004', 'the right arrow (in the application mode): right'),
                          ('\x1b[A', '000002', 'the up arrow: thrust'), (' ', '000001', 'Space: fire'),
@@ -173,6 +183,12 @@ send(t, '\x1b[105u', 0.5)
 a = cw(t)
 send(t, '\x1b[106;1:3u', 0.3)
 check('j and i held together, then j let go', a == '000011' and cw(t) == '000001', '%s %s' % (a, cw(t)))
+send(t, '\x1b[97u', 0.2)
+send(t, '\x1b[100u', 0.3)
+a = cw(t)
+send(t, '\x1b[100;1:3u\x1b[97;1:3u', 0.3)
+check('a held, d pressed: a let go, only d (both turns would be hyperspace)', a == '200001' and cw(t) == '000001',
+      '%s %s' % (a, cw(t)))
 send(t, '\x1b[105;1:3u', 0.2)
 send(t, '\x1b[50u\x1b[50;1:3u', 0.4)
 check('2 by the protocol flips switch 2', 'switches . 2 . . . .' in screen(t))
@@ -279,6 +295,59 @@ send(t, '\x1b', 0.1)
 ok, same = ended(t)
 check('Esc', ok and same)
 t.cleanup()
+
+# 9. the drawing, without a terminal's timing: the frames' dots and the screen; an explosion's sparks
+DRIVER = r'''
+source <(head -n -1 "$1")
+stty() { echo "$3"; }
+init_braille; init_stars; layout; redraw; SS=8#$4; a6
+declare -i f=0 c
+exec 5>"$2"
+while read -r w; do
+    CW=8#$w; ml0
+    if ((f % 10 == 9)); then
+        for ((c = 0; c < W * N / 4; c++)); do printf '%d ' $(( ${CUR[c]:-0} | ${PREV[c]:-0} )) >&5; done; echo >&5
+        render; printf '\e]2;cp\a'
+    else render; fi
+    ((f++))
+done
+echo "$R0 $C0 $W $N" >&5
+'''
+
+
+def drawn(cols, rows, words, switches=0):
+    """the screen (as pyte has it) and what the frames drew, every tenth frame: a list of (screen cells, dots)"""
+    open('/tmp/spacewar-drv.sh', 'w').write(DRIVER)
+    r = subprocess.run(['bash', '/tmp/spacewar-drv.sh', SH, '/tmp/spacewar-exp.txt', '%d %d' % (rows, cols),
+                        '%o' % switches], input=('\n'.join(words) + '\n').encode(), capture_output=True)
+    lines = open('/tmp/spacewar-exp.txt').read().split('\n')
+    r0, c0, w, n = (int(x) for x in [l for l in lines if l.count(' ') == 3][-1].split())
+    scr, out = pyte.Screen(cols, rows), []
+    stream = pyte.ByteStream(scr)
+    for part, grid in zip(r.stdout.split(b'\x1b]2;cp\x07'), [l for l in lines if l.count(' ') > 10]):
+        stream.feed(part)
+        cells = [scr.buffer[r0 - 1 + c // w][c0 - 1 + c % w].data for c in range(w * n // 4)]
+        out.append((cells, [int(v) for v in grid.split()], w))
+    return out
+
+
+sys.path.insert(0, HERE)
+import compare  # noqa: E402
+words = []
+for line in compare.made_up(5, 300, 0, 0):
+    p = line.split()
+    if p[0] == 'f':
+        words += [p[2]] * int(p[1])
+for cols, rows in ((80, 24), (160, 50)):
+    shots = drawn(cols, rows, words)
+    bad = sum(1 for cells, dots, w in shots for ch, v in zip(cells, dots) if ch != (chr(0x2800 + v) if v else ' '))
+    check('%dx%d: the screen holds just the dots the frames drew (30 times, 300 frames)' % (cols, rows),
+          len(shots) == 30 and bad == 0, '%d cells differ' % bad)
+shots = drawn(80, 24, ['0'] * 340, 0o06)              # no stars, the star kills: both ships fall in and explode
+cells, dots, w = shots[-1]
+far = [c for c, v in enumerate(dots) if v and (abs(c // w - 11.5) > 7 or abs(c % w - 23.5) > 15)]
+check('a magnified explosion\'s far sparks stay near it (not round the scope\'s corners)',
+      sum(1 for v in dots if v) > 20 and not far, '%d dots, %d far out' % (sum(1 for v in dots if v), len(far)))
 
 print('playtest: %d of %d checks passed' % (sum(results), len(results)))
 sys.exit(0 if all(results) else 1)

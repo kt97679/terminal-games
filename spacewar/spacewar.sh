@@ -431,8 +431,11 @@ look() { # look SHIP LEVEL NOSE: a new plan - where to point, to thrust, to fire
 }
 
 # ---- the display ----------------------------------------------------------------------------------------
-# dpy I: the point (AC, IO) at intensity I. MAGN/8 magnifies about (MX, MY) when MAG is set.
-declare -i MAG=0 MX=0 MY=0 NPTS=0
+# dpy I: the point (AC, IO) at intensity I. When MAG is set, the points within MR (in the display's units) of
+# (MX, MY), across and up, are magnified MAGN/8 times, those beyond only moved out as far as the edge of that: a
+# ship, the sun, an explosion's core larger, the sparks an explosion flings far kept where they fly (magnified,
+# they would wrap round the scope to its corners).
+declare -i MAG=0 MX=0 MY=0 MR=20 NPTS=0
 PTS=''
 declare -ai XC=() XS=() YC=() YS=() CA=() CB=() SHOWN=()
 declare -n CUR=CA PREV=CB
@@ -442,8 +445,11 @@ dpy() {
     local -i x y
     ((x = AC >> 8, y = IO >> 8))
     if ((MAG)); then
-        ((x = (MX + (((((x - MX + 512) & 1023) - 512) * MAGN) >> 3)) & 1023,
-          y = (MY + (((((y - MY + 512) & 1023) - 512) * MAGN) >> 3)) & 1023))
+        local -i dx dy
+        ((dx = ((x - MX + 512) & 1023) - 512, dy = ((y - MY + 512) & 1023) - 512,
+          dx = dx > MR ? dx + (MR * (MAGN - 8) >> 3) : dx < -MR ? dx - (MR * (MAGN - 8) >> 3) : dx * MAGN >> 3,
+          dy = dy > MR ? dy + (MR * (MAGN - 8) >> 3) : dy < -MR ? dy - (MR * (MAGN - 8) >> 3) : dy * MAGN >> 3,
+          x = (MX + dx) & 1023, y = (MY + dy) & 1023))
     fi
     ((CUR[XC[x] + YC[y]] |= DOT[XS[x] + YS[y]]))
 }
@@ -1070,6 +1076,7 @@ key_event() { # key_event KEY KIND: KIND 1 down, 2 repeat, 3 up
     [[ $k == ' ' ]] && k=space
     case $k in
         [adswqjlkiu]|left|right|up|down|space)
+            (($2 != 3)) && let_go_turn $k
             if ((KITTY)); then
                 if (($2 == 3)); then unset "DOWN[$k]"; else DOWN[$k]=1; fi
             else
@@ -1118,6 +1125,16 @@ read_keys() { # all the keys there are
             key_event "${k,}" 1
         fi
     done
+}
+
+let_go_turn() { # a turn key pressed lets go of the keys turning that ship the other way: a keyboard's keys overlap
+    local k o    # as a hand moves from one to the other (and a key here is held a moment after it came), and both
+    local -i b=${KEYBITS[$1]} p    # turn buttons at once are hyperspace; that is Q, U and the down arrow here
+    if ((b == 0400000 || b == 0200000)); then ((p = b ^ 0600000))
+    elif ((b == 010 || b == 04)); then ((p = b ^ 014))
+    else return; fi
+    for k in "${!DOWN[@]}"; do ((KEYBITS[$k] == p)) && unset "DOWN[$k]"; done
+    for k in "${!UNTIL[@]}"; do ((KEYBITS[$k] == p)) && unset "UNTIL[$k]"; done
 }
 
 arrow() { # arrow A|B|C|D KIND

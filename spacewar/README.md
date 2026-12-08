@@ -73,6 +73,10 @@ The arrows, Space and ↓ fly the Wedge - or the Needle, when the computer flies
 sense switches, P stops the game and goes on (the console's stop and continue switches), Esc ends it; Ctrl-Z
 suspends, Ctrl-C quits. At a halt (the score, below) Space, Enter or P goes on.
 
+The control box's hyperspace was both turn buttons at once; here it is Q, U or ↓ only. A turn key pressed lets go
+of the other way's: on a keyboard the two overlap for a moment as the hand moves from one to the other (and, below,
+a key counts as held a moment after it came), and quick turns left and right would jump the ship away.
+
 The control boxes had buttons held down, and a terminal does not say when a key is let go. Where the terminal speaks
 the [kitty keyboard protocol](https://sw.kovidgoyal.net/kitty/keyboard-protocol/) (kitty, foot, Ghostty, Alacritty
 and others; the game asks the terminal), a key is held from its press to its release, and both pilots may hold
@@ -100,7 +104,7 @@ The sense switches, as the program reads them:
 | 2 | a light star: a quarter of the gravity |
 | 3 | meant to give single shots instead of salvoes; in 3.1 it changes nothing (the old control word it compares with is never kept) |
 | 4 | no stars in the background |
-| 5 | the star kills: a ship that falls into it explodes (off: the ship is thrown to the antipode, the scope's corners) |
+| 5 | the star kills: a ship that falls into it explodes (off: the ship is thrown to the antipode, the point farthest from the star; space wrapping round, it is seen split across the scope's four corners, and drifts back from there) |
 | 6 | no star: no sun, no gravity |
 
 ## The computer pilot
@@ -132,8 +136,9 @@ The Type 30 lit a point and its phosphor glowed on. Here a dot is lit for the fr
 one - the stars, which the program draws every second frame, stay steady, the flickering sun leaves a short trail.
 The ships are 6 and 12 points wide and 23-29 long, a few dots on a terminal's scope, too few to see which way a ship
 points; so by default they are drawn magnified about their centres, and so are their exhaust, the explosions and the
-sun. Where things are and what hits what are the original's: a magnified ship may look as if it touched a torpedo
-that, to the PDP-1, missed it.
+sun - out to 20 points from the centre; what lies farther (the long exhaust, the sparks an explosion flings far) is
+only moved out with it, not magnified, or it would wrap round the scope to its far side. Where things are and what
+hits what are the original's: a magnified ship may look as if it touched a torpedo that, to the PDP-1, missed it.
 
 A frame takes as long as it took on the PDP-1, which had no clock: about 45 ms, from 30 to 85 - more with more on the
 scope, every second frame longer for the stars, and the program filling in with an idle loop when there was less to
