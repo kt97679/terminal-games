@@ -27,14 +27,17 @@
 # ship gone, the game ends and the next begins; the survivor scores.
 #
 # Keys (the control boxes): the Needle - A left, D right, S thrust, W fire, Q hyperspace; the Wedge -
-# J left, L right, K thrust, I fire, U hyperspace. 1-6 flip the sense switches, Space stops and goes on
-# (the console's stop and continue), Esc - the end.
+# J left, L right, K thrust, I fire, U hyperspace, or the arrows, Space to fire and the down arrow for
+# hyperspace. 1-6 flip the sense switches, P stops and goes on (the console's stop and continue), Esc -
+# the end. -n and -w: the computer flies the Needle or the Wedge (not in the original), at levels 1-5;
+# the arrows then fly the other ship.
 
 set -u
 export LC_ALL=C
 
 usage() {
-    echo "usage: $0 [-s switches] [-g games] [-c] [-m scale] [-l] [-h]"
+    echo "usage: $0 [-n level] [-w level] [-s switches] [-g games] [-c] [-m scale] [-l] [-h]"
+    echo "  -n level     the computer flies the Needle, -w the Wedge; levels 1 (a beginner) to 5 (an ace)"
     echo "  -s switches  the sense switches on, e.g. -s 15: 1 angular momentum, 2 a light star, 3 single shots"
     echo "               (in 3.1 the torpedoes come in salvoes all the same), 4 no stars, 5 the star kills"
     echo "               (else it throws a ship to the corners), 6 no star and no gravity; 1-6 flip them in play"
@@ -44,14 +47,17 @@ usage() {
     echo "               by default as the terminal's size needs"
     echo "  -l           the keys as a terminal sends them, each press held a moment (by default the kitty"
     echo "               keyboard protocol is used where the terminal has it: a key is held as long as it is)"
-    echo "keys: the Needle A D S W, Q hyperspace; the Wedge J L K I, U hyperspace; 1-6 the switches; Space"
-    echo "      stop/continue; Esc - the end"
+    echo "keys: the Needle A D S W, Q hyperspace; the Wedge J L K I, U hyperspace, or the arrows, Space fire,"
+    echo "      down hyperspace (they fly the Needle when the computer flies the Wedge); 1-6 the switches;"
+    echo "      P stop/continue; Esc - the end"
     exit 0
 }
 
-declare -i SS=0 TW=0 MAGN=0 LEGACY=0
-while getopts ":s:g:cm:lh" opt; do
+declare -i SS=0 TW=0 MAGN=0 LEGACY=0 LVN=0 LVW=0
+while getopts ":n:w:s:g:cm:lh" opt; do
     case $opt in
+        n) [[ $OPTARG =~ ^[1-5]$ ]] || usage; LVN=$OPTARG ;;
+        w) [[ $OPTARG =~ ^[1-5]$ ]] || usage; LVW=$OPTARG ;;
         s) [[ $OPTARG =~ ^[1-6]+$ ]] || usage
            for ((i = 0; i < ${#OPTARG}; i++)); do ((SS |= 1 << (6 - ${OPTARG:i:1}))); done ;;
         g) [[ $OPTARG =~ ^[0-9]{1,2}$ ]] && ((10#$OPTARG >= 1 && 10#$OPTARG <= 31)) || usage
@@ -68,7 +74,10 @@ done
 # 40), "t n" the test word (octal), "f n w" frames: n of them with the control word w (octal); "c" the
 # console's continue after a halt. After each frame it prints "F n", "P" and the points as "x y i" (the
 # top ten bits of AC and IO, the intensity; decimal), and "S" with the core it keeps (dump_state, octal);
-# "H a i" at a halt (AC and IO). SPACEWAR_TEST=2: "T us" too, the time the frame took on the PDP-1.
+# "H a i" at a halt (AC and IO). SPACEWAR_TEST=2: "T us" too, the time the frame took on the PDP-1. "n level" and
+# "w level": the computer flies the Needle, the Wedge (its buttons replace those of the word), "C w" before each
+# frame the word it made; "r n" seeds its random numbers; "v LV_NAME level value" changes a level's setting.
+# SPACEWAR_TEST=3: only the halts printed.
 TEST=${SPACEWAR_TEST:-0}
 
 # ---- the machine: 18-bit words, ones' complement ----------------------------------------------------------
@@ -282,6 +291,143 @@ idv() { # integer divide: AC the dividend, IO its continuation (the old IO, as t
     ((IO & S)) && ((AC ^= M))
     IO=sn
     return 0
+}
+
+# ---- the computer pilot (not in the original) ---------------------------------------------------------------
+# A pilot for either ship that presses that ship's buttons, as a person at its control box would, from what is on
+# the scope: the places, speeds and angles in the table. The game stays the original's; only the buttons come from
+# here (tools/compare.py checks games it flies against the tape). It turns to where its torpedo would meet the
+# other ship and fires when it believes it is on target; it keeps out of the star by building an orbit. Levels 1-5
+# differ in how often it looks again (its reaction time) and how well it judges the lead; level 1 aims at the ship
+# itself and ignores the star, level 5 jumps to hyperspace when a torpedo is about to hit (tools/pilots.py plays
+# them against each other: each beats those below). Its random numbers are its own.
+declare -ai PILOT=($LVN $LVW)                  # the level flying each ship; 0: a person
+declare -ai LV_REACT=(0 12 8 5 3 1)            # frames between looks
+declare -ai LV_NOISE=(0 110 60 35 18 6)        # how far off it may judge the lead (in 1/4096 of a turn)
+declare -ai LV_RANGE=(0 96 90 90 90 90)        # fires when a torpedo gets there in this many frames
+declare -ai LV_LEAD=(0 0 1 1 1 1)              # aims ahead of the target
+declare -ai LV_STAR=(0 0 3 3 3 3)              # keeps an orbit about the star this wide (in quarters)
+declare -ai LV_HYPER=(0 0 0 0 0 1)             # hyperspace when a torpedo is about to hit
+declare -ai LV_WILD=(0 20 6 0 0 0)             # a shot at random now and then (per 1000 frames)
+declare -ai AP_WAIT=(0 0) AP_TURN=(0 0) AP_FIRE=(0 0) AP_THRUST=(0 0) AP_TGT=(0 0) AP_ORBIT=(0 0) PB=(0 0)
+declare -ai ATANR=()
+declare -i PRAN=12345 RN=0 RA=0 PHYP=0
+prand() { ((PRAN = (PRAN * 1103515245 + 12345) & 0x7fffffff, RN = PRAN >> 16)); }   # RN: 0-32767
+
+pilot_init() { # ATANR[r]: atan(r/1024) in 1/4096 of a turn (pi/4 z + z(1-z)(0.2447 + 0.0663 z))
+    local -i r t
+    for ((r = 0; r <= 1024; r++)); do
+        ((t = r * (1024 - r) * (2447 * 1024 + 663 * r) * 651899 / 10737418240000,
+          ATANR[r] = (r * 500 + t + 500) / 1000))
+    done
+}
+atan2i() { # RA: the direction of (x, y), in 1/4096 of a turn from +x counterclockwise
+    local -i x=$1 y=$2 ax ay a
+    ((ax = x < 0 ? -x : x, ay = y < 0 ? -y : y))
+    if ((ax >= ay)); then ((a = ax ? ATANR[ay * 1024 / ax] : 0)); else ((a = 1024 - ATANR[ax * 1024 / ay])); fi
+    ((x < 0 && (a = 2048 - a), y < 0 && (a = 4096 - a), RA = a & 4095))
+}
+
+pilots() { # the computer's buttons into CW: the Needle's high four bits, the Wedge's low four
+    if ((PILOT[0])); then pilot 0; ((CW = (CW & 037777) | PB[0] << 14)); fi
+    if ((PILOT[1])); then pilot 1; ((CW = (CW & 0777760) | PB[1])); fi
+}
+
+pilot() { # pilot SHIP: PB[SHIP], the buttons it presses this frame: turn left 8, right 4, thrust 2, fire 1
+    local -i i=$1 L=${PILOT[$1]} b=0 nose err nom e
+    PB[i]=0
+    if ((MTB[i] != SS1 && MTB[i] != SS2)); then AP_TURN[i]=0 AP_WAIT[i]=0 AP_FIRE[i]=0 AP_THRUST[i]=0; return; fi
+    ((nose = (NTH[i] * 4096 / 102944 + 1024) & 4095))          # the nose: (-sin, cos) of the angle
+    if ((AP_WAIT[i]-- <= 0)); then
+        AP_WAIT[i]=LV_REACT[L]-1
+        look $i $L $nose
+        ((PHYP)) && { PB[i]=12; return; }                       # both turn buttons: hyperspace
+    fi
+    if ((SS & 040)); then                       # angular momentum: spin toward the aim, braking in time
+        ((err = ((AP_TGT[i] - nose + 2048) & 4095) - 2048, e = err * 25,
+          nom = NOM[i] & S ? -(NOM[i] ^ M) : NOM[i]))
+        if ((e * nom > 0 && nom * nom >= 16 * (e < 0 ? -e : e))); then ((b |= nom > 0 ? 4 : 8))
+        elif ((err > 8)); then ((b |= 8))
+        elif ((err < -8)); then ((b |= 4))
+        elif ((nom > 8 || nom < -8)); then ((b |= nom > 0 ? 4 : 8)); fi
+        AP_TURN[i]=0
+    elif ((AP_TURN[i] > 0)); then ((b |= 8, AP_TURN[i]--))
+    elif ((AP_TURN[i] < 0)); then ((b |= 4, AP_TURN[i]++)); fi
+    ((AP_THRUST[i])) && ((b |= 2))
+    ((AP_FIRE[i] && AP_TURN[i] == 0)) && ((b |= 1))
+    prand; ((RN % 1000 < LV_WILD[L])) && ((b |= 1))
+    PB[i]=b
+}
+
+look() { # look SHIP LEVEL NOSE: a new plan - where to point, to thrust, to fire; PHYP: hyperspace now
+    local -i i=$1 L=$2 nose=$3 e=$((1 - $1)) px py vx vy dx dy wx wy cx cy k t dw ww h tgt tgt0=-1 err dist
+    local -i ax ay fuel fire=0
+    PHYP=0 AP_FIRE[i]=0 AP_THRUST[i]=0
+    ((px = NX1[i] & S ? -(NX1[i] ^ M) : NX1[i], py = NY1[i] & S ? -(NY1[i] ^ M) : NY1[i],
+      vx = NDX[i] & S ? -(NDX[i] ^ M) : NDX[i], vy = NDY[i] & S ? -(NDY[i] ^ M) : NDY[i],
+      fuel = NFU[i] & S ? NFU[i] ^ M : 0))
+    if ((LV_HYPER[L] && NH2[i] != 0 && (!(NH3[i] & S) || NH3[i] == 0777776))); then
+        for ((k = 0; k < NOB; k++)); do          # a torpedo about to hit?
+            ((MTB[k] == TCR)) || continue
+            ((dx = (NX1[k] & S ? -(NX1[k] ^ M) : NX1[k]) - px, dy = (NY1[k] & S ? -(NY1[k] ^ M) : NY1[k]) - py,
+              dx > 131071 && (dx -= 262143), dx < -131071 && (dx += 262143),
+              dy > 131071 && (dy -= 262143), dy < -131071 && (dy += 262143),
+              wx = (NDX[k] & S ? -(NDX[k] ^ M) : NDX[k]) - vx, wy = (NDY[k] & S ? -(NDY[k] ^ M) : NDY[k]) - vy,
+              dw = dx * wx + dy * wy, ww = wx * wx + wy * wy))
+            ((dw < 0 && ww > 0)) || continue     # coming nearer
+            ((t = -8 * dw / ww, t <= 4)) || continue
+            ((cx = dx + wx * t / 8, cy = dy + wy * t / 8, ax = cx < 0 ? -cx : cx, ay = cy < 0 ? -cy : cy))
+            ((ax < 3300 && ay < 3300 && ax + ay < 5000)) && { PHYP=1; AP_TURN[i]=0; return; }   # me1, me2
+        done
+    fi
+    if ((MTB[e] == SS1 || MTB[e] == SS2 || MTB[e] == HP3)); then    # the other ship: where to aim, to fire
+        ((dx = (NX1[e] & S ? -(NX1[e] ^ M) : NX1[e]) - px, dy = (NY1[e] & S ? -(NY1[e] ^ M) : NY1[e]) - py,
+          dx > 131071 && (dx -= 262143), dx < -131071 && (dx += 262143),
+          dy > 131071 && (dy -= 262143), dy < -131071 && (dy += 262143),
+          wx = (NDX[e] & S ? -(NDX[e] ^ M) : NDX[e]) - vx, wy = (NDY[e] & S ? -(NDY[e] ^ M) : NDY[e]) - vy,
+          ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy, dist = ax > ay ? ax + ay * 3 / 8 : ay + ax * 3 / 8,
+          t = dist / 1024, cx = dx, cy = dy))
+        if ((LV_LEAD[L])); then                  # where it will be when a torpedo (1024 a frame) gets there
+            for ((k = 0; k < 2; k++)); do
+                ((cx = dx + wx * t / 8, cy = dy + wy * t / 8, ax = cx < 0 ? -cx : cx, ay = cy < 0 ? -cy : cy,
+                  h = ax > ay ? ax + ay * 3 / 8 : ay + ax * 3 / 8, h = h ? (h + (ax * ax + ay * ay) / h) / 2 : 0,
+                  t = h / 1024))                 # the distance: a guess, one Newton step to its root
+            done
+        fi
+        atan2i $cx $cy
+        prand; ((tgt0 = (RA + RN % (2 * LV_NOISE[L] + 1) - LV_NOISE[L]) & 4095))   # the lead as it judges it
+        ((fire = t <= LV_RANGE[L] && NTR[i] & S && (NTR[i] ^ M) >= 2))
+    fi
+    # the star: is the orbit wide enough? (its angular momentum h about the star, squared against 2 mu r for a
+    # closest approach of 16000; mu = 9.1e9 a frame squared, a quarter for the light star; h counted 8 times over)
+    if ((LV_STAR[L] && !(SS & 01) && fuel > 200)); then
+        ((h = px * vy - py * vx, ww = (SS & 020 ? 4660000000000000 : 18640000000000000) / 4 * LV_STAR[L],
+          AP_ORBIT[i] && (ww = ww * 3 / 2)))      # once at it, half as wide again before it stops
+        AP_ORBIT[i]=0
+        if ((h * h < ww)); then                  # too narrow: thrust along the orbit (and a little outward)
+            AP_ORBIT[i]=1
+            if ((h >= 0)); then atan2i $((-py + px / 3)) $((px + py / 3)); else atan2i $((py + px / 3)) $((-px + py / 3)); fi
+            tgt=RA
+            ((err = ((tgt - nose + 2048) & 4095) - 2048))
+            ((AP_TURN[i] = (err * 1000 + (err < 0 ? -20372 : 20372)) / 40744, AP_TGT[i] = tgt))
+            (((err < 0 ? -err : err) < 400)) && AP_THRUST[i]=1
+            if ((tgt0 >= 0 && fire)); then       # and a shot, if the nose happens to be on the target
+                ((ax = ((tgt0 - nose + 2048) & 4095) - 2048, ax < 0 && (ax = -ax), ax <= 30)) &&
+                    AP_FIRE[i]=1 AP_TURN[i]=0
+            fi
+            return
+        fi
+    fi
+    if ((tgt0 >= 0)); then                       # aim, and fire when the turn is done
+        ((tgt = tgt0, err = ((tgt - nose + 2048) & 4095) - 2048))
+        ((AP_TURN[i] = (err * 1000 + (err < 0 ? -20372 : 20372)) / 40744))      # 1024 of the angle a frame
+        ((fire)) && AP_FIRE[i]=1
+        ((dist > 80000 && fuel > 2000 && (err < 0 ? -err : err) < 150 && dx * wx + dy * wy > -dist * 1000)) &&
+            AP_THRUST[i]=1                       # far and not closing: nearer
+        AP_TGT[i]=tgt
+    else
+        AP_TURN[i]=0 AP_TGT[i]=nose
+    fi
 }
 
 # ---- the display ----------------------------------------------------------------------------------------
@@ -748,15 +894,22 @@ test_main() {
     local l w
     local -i n f=0 started=0
     init_stars
+    pilot_init
     while IFS= read -r l; do
         case $l in
             s\ *) SS=8#${l#s } ;;
             t\ *) TW=8#${l#t } ;;
+            n\ *) PILOT[0]=${l#n } ;;
+            w\ *) PILOT[1]=${l#w } ;;
+            r\ *) PRAN=${l#r } ;;
+            v\ LV_[A-Z]*\ [1-5]\ [0-9]*) set -- $l; eval "$2[$3]=$4" ;;     # a level's setting, to try it
             f\ *) set -- $l; n=$2 w=$3
                   ((started++)) || a6                # started at 4: a40, a6
                   while ((n-- > 0)); do
                       CW=8#$w PTS=''
+                      ((PILOT[0] || PILOT[1])) && { pilots; ((TEST != 3)) && printf 'C %o\n' $CW; }
                       ml0
+                      ((TEST == 3)) && continue
                       ((TEST == 2)) && { frame_time; echo "T $FT ${CT[*]}"; }
                       echo "F $((f++))"
                       echo "P$PTS"
@@ -812,27 +965,41 @@ redraw() { # the whole screen anew
 }
 
 panel() { # the console: the scores (in the lights at a halt in the original), the switches, the keys
-    local sw='' t
+    local sw='' t n w a='or      \xe2\x86\x90 \xe2\x86\x92  \xe2\x86\x91 Spc \xe2\x86\x93'
     local -i k
     for ((k = 1; k <= 6; k++)); do
         if ((SS & 1 << (6 - k))); then sw+=" $k"; else sw+=' .'; fi
     done
+    printf -v a "$a"
+    if ((PILOT[0])); then n="Needle  computer, ${PILOT[0]}"; else n='Needle  A D  S  W  Q'; fi
+    if ((PILOT[1])); then w="Wedge   computer, ${PILOT[1]}"; else w='Wedge   J L  K  I  U'; fi
     if ((PANEL)); then
         t=$'\e['"$PR;${PC}H"'SPACEWAR! 3.1  24 sep 62'
         t+=$'\e['"$((PR + 2));${PC}H""Needle  $(printf %4d $sc1)"
         t+=$'\e['"$((PR + 3));${PC}H""Wedge   $(printf %4d $sc2)"
         t+=$'\e['"$((PR + 5));${PC}H""switches$sw"
         ((PR + 15 <= ROWS)) && {
-            t+=$'\e['"$((PR + 7));${PC}H"'Needle  A D  S  W  Q'
-            t+=$'\e['"$((PR + 8));${PC}H"'Wedge   J L  K  I  U'
-            t+=$'\e['"$((PR + 9));${PC}H"'       turn  thrust'
-            t+=$'\e['"$((PR + 10));${PC}H"'          fire  hyper'
-            t+=$'\e['"$((PR + 12));${PC}H"'1-6 switches'
-            t+=$'\e['"$((PR + 13));${PC}H"'Space stop  Esc end'
+            if ((PILOT[0] && PILOT[1])); then
+                t+=$'\e['"$((PR + 7));${PC}H$n"$'\e['"$((PR + 8));${PC}H$w"
+            elif ((PILOT[1])); then
+                t+=$'\e['"$((PR + 7));${PC}H$n"$'\e['"$((PR + 8));${PC}H$a"$'\e['"$((PR + 9));${PC}H$w"
+            else
+                t+=$'\e['"$((PR + 7));${PC}H$n"$'\e['"$((PR + 8));${PC}H$w"$'\e['"$((PR + 9));${PC}H$a"
+            fi
+            ((PILOT[0] && PILOT[1])) || {
+                t+=$'\e['"$((PR + 10));${PC}H"'       turn  thrust'
+                t+=$'\e['"$((PR + 11));${PC}H"'          fire  hyper'
+            }
+            t+=$'\e['"$((PR + 13));${PC}H"'1-6 switches'
+            t+=$'\e['"$((PR + 14));${PC}H"'P stop  Esc end'
         }
-        ((LEGACY)) && ((PR + 15 <= ROWS)) && t+=$'\e['"$((PR + 15));${PC}H"'(keys held a moment)'
+        ((LEGACY)) && ((PR + 16 <= ROWS)) && t+=$'\e['"$((PR + 16));${PC}H"'(keys held a moment)'
     else
-        t=$'\e['"$PR;1H"$'\e[2K'"Needle $sc1  Wedge $sc2  switches$sw  ADSWQ JLKIU 1-6 Space Esc"
+        t=$'\e['"$PR;1H"$'\e[2K'"Needle $sc1  Wedge $sc2  switches$sw  "
+        if ((PILOT[0] && PILOT[1])); then t+="computers ${PILOT[0]}:${PILOT[1]}  P Esc"
+        elif ((PILOT[0])); then t+="Needle: computer ${PILOT[0]}  JLKIU/arrows Spc  1-6 P Esc"
+        elif ((PILOT[1])); then t+="Wedge: computer ${PILOT[1]}  ADSWQ/arrows Spc  1-6 P Esc"
+        else t+="ADSWQ JLKIU/arrows Spc  1-6 P Esc"; fi
     fi
     printf '%s' "$t"
     SCORES="$sc1 $sc2 $SS"
@@ -863,13 +1030,15 @@ message() { # a line over the scope's bottom
 
 # ---- the keys -------------------------------------------------------------------------------------------
 # The control boxes' word: the Needle's buttons in its high four bits (turn left, right, thrust, fire), the
-# Wedge's in the low four; hyperspace is both turns at once. With the kitty keyboard protocol a key is down from
-# its press to its release; without it each key counts as down for HOLD microseconds after it came (its auto-
-# repeat keeps it down).
+# Wedge's in the low four; hyperspace is both turns at once. The arrows, Space (fire) and the down arrow
+# (hyperspace) are a second set for the Wedge - or for the Needle when the computer flies the Wedge. With the kitty
+# keyboard protocol a key is down from its press to its release; without it each key counts as down for HOLD
+# microseconds after it came (its auto-repeat keeps it down).
 declare -Ai KEYBITS=([a]=0400000 [d]=0200000 [s]=0100000 [w]=040000 [q]=0600000
-                     [j]=010 [l]=04 [k]=02 [i]=01 [u]=014)
+                     [j]=010 [l]=04 [k]=02 [i]=01 [u]=014 [left]=010 [right]=04 [up]=02 [space]=01 [down]=014)
 declare -Ai DOWN=() UNTIL=()
-declare -i KITTY=0 HOLD=150000 PAUSED=0 QUIT=0
+declare -i KITTY=0 HOLD=150000 PAUSED=0 GO=0 QUIT=0
+arrows_to_needle() { local k; for k in left right up space down; do ((KEYBITS[$k] <<= 14)); done; }
 key_there() { read -t 0 <&0; }
 snore_us() { # sleeps $1 microseconds
     local t
@@ -898,15 +1067,18 @@ key_within_us() { # 0 as soon as a key is there, 1 if none came in $1 microsecon
 
 key_event() { # key_event KEY KIND: KIND 1 down, 2 repeat, 3 up
     local k=$1
+    [[ $k == ' ' ]] && k=space
     case $k in
-        [adswqjlkiu])
+        [adswqjlkiu]|left|right|up|down|space)
             if ((KITTY)); then
                 if (($2 == 3)); then unset "DOWN[$k]"; else DOWN[$k]=1; fi
             else
                 now_us; UNTIL[$k]=NOW+HOLD
-            fi ;;
+            fi
+            [[ $k == space ]] && (($2 == 1)) && GO=1 ;;
         [1-6]) (($2 == 1)) && ((SS ^= 1 << (6 - $k))) ;;
-        ' ') (($2 == 1)) && PAUSED=1 ;;
+        p) (($2 == 1)) && PAUSED=1 GO=1 ;;
+        enter) (($2 == 1)) && GO=1 ;;
         esc) (($2 == 1)) && QUIT=1 ;;
     esac
 }
@@ -919,23 +1091,37 @@ read_keys() { # all the keys there are
         if [[ $k == $'\e' ]]; then
             if ! key_within_us 20000; then key_event esc 1; continue; fi
             IFS= read -rsn1 -d '' k || { QUIT=1; return; }
+            if [[ $k == O ]]; then                 # SS3: the arrows in the application mode
+                key_within_us 20000 && IFS= read -rsn1 -d '' k && arrow "$k" 1
+                continue
+            fi
             if [[ $k != '[' ]]; then key_event esc 1; continue; fi
             seq=''
             while key_within_us 20000 && IFS= read -rsn1 -d '' k; do seq+=$k; [[ $k == [A-Za-z~] ]] && break; done
+            if [[ $seq =~ ^([0-9]*)(;([0-9]*)(:([0-9]+))?)?([ABCD])$ ]]; then   # an arrow: [1;mods[:kind]]
+                arrow "${BASH_REMATCH[6]}" "${BASH_REMATCH[5]:-1}"
+                continue
+            fi
             [[ $seq == *u ]] || continue           # kitty: code[:shifted];mods[:kind]u
             seq=${seq%u}
             [[ $seq =~ ^([0-9]+)(:[0-9]*)*(;([0-9]+)?(:([0-9]+))?)? ]] || continue
             code=${BASH_REMATCH[1]} kind=${BASH_REMATCH[6]:-1}
             if ((code == 27)); then key_event esc $kind
+            elif ((code == 13)); then key_event enter $kind
             elif ((code == 99 && ${BASH_REMATCH[4]:-1} == 5)); then QUIT=1    # Ctrl-C
             elif ((code >= 32 && code < 127)); then
                 printf -v k "\\x$(printf %x $code)"; key_event "${k,}" $kind
             fi
         elif [[ $k == $'\x03' ]]; then QUIT=1
+        elif [[ $k == [$'\r\n'] ]]; then key_event enter 1
         else
             key_event "${k,}" 1
         fi
     done
+}
+
+arrow() { # arrow A|B|C|D KIND
+    case $1 in A) key_event up $2 ;; B) key_event down $2 ;; C) key_event right $2 ;; D) key_event left $2 ;; esac
 }
 
 control_word() { # CW from the keys down now
@@ -965,22 +1151,22 @@ kitty_probe() { # does the terminal speak the kitty keyboard protocol? (its flag
 }
 
 # ---- halts and the end --------------------------------------------------------------------------------------
-score_halt() { # the scores in AC and IO, the machine stopped until Space (the continue switch)
+score_halt() { # the scores in AC and IO, the machine stopped until Space, Enter or P (the continue switch)
     panel
     message "Needle $AC  Wedge $IO - Space goes on"
-    wait_space
+    wait_go
     redraw
 }
-wait_space() {
+wait_go() {
     DOWN=() UNTIL=()
+    GO=0
     while ((!QUIT)); do
         key_within_us 200000 || continue
-        PAUSED=0
         read_keys
-        ((PAUSED)) && break
+        ((GO)) && break
         panel
     done
-    PAUSED=0 DOWN=() UNTIL=()
+    PAUSED=0 GO=0 DOWN=() UNTIL=()
     ((QUIT)) && exit 0
 }
 the_end() { [[ -n ${1:-} ]] && ENDMSG=$1; exit 0; }
@@ -1009,6 +1195,9 @@ play() {
     local -i behind
     init_braille
     init_stars
+    ((PILOT[0] || PILOT[1])) && pilot_init
+    ((PILOT[1] && !PILOT[0])) && arrows_to_needle
+    now_us; ((PRAN = NOW & 0x7fffffff))
     layout
     redraw
     a6                                             # started at 4: a40, a6
@@ -1016,8 +1205,9 @@ play() {
     while ((!QUIT)); do
         if ((RESIZED)); then RESIZED=0; layout; CA=() CB=(); redraw; fi
         read_keys
-        if ((PAUSED)); then message 'stopped - Space goes on'; wait_space; redraw; now_us; NEXT=NOW; continue; fi
+        if ((PAUSED)); then message 'stopped - P goes on'; wait_go; redraw; now_us; NEXT=NOW; continue; fi
         control_word
+        pilots
         ((STATS)) && now_us && ((T0 = NOW))
         ml0
         render

@@ -7,7 +7,9 @@ table, the variables, the random number, the heavens' counters and pointers).
 
 A script (as spacewar.sh's SPACEWAR_TEST takes it): "s n" the sense switches, "t n" the test word (octal),
 "f n w" n frames with the control boxes' word w (octal), "c" continue after a halt. Made up here: --seed N plays
-two pilots who press their buttons at random (holding them for a while, as people do); --script FILE plays a file.
+two pilots who press their buttons at random (holding them for a while, as people do); --script FILE plays a file;
+--needle L, --wedge L: spacewar.sh's computer pilot flies that ship (not in the original: its buttons, as it pressed
+them frame by frame, are then given to the tape).
 
     sh spacewar/tools/fetch.sh
     python3 spacewar/tools/compare.py --seed 1 --frames 2000 [--switches 15] [--testword 300]
@@ -136,6 +138,9 @@ def main():
     ap.add_argument('--switches', default='', help='the sense switches on, as digits 1-6')
     ap.add_argument('--testword', default='0', help='the test word, octal')
     ap.add_argument('--script', help='a script file instead of the made-up pilots')
+    ap.add_argument('--needle', type=int, default=0, help='spacewar.sh\'s computer pilot flies the Needle at '
+                    'this level (its buttons, frame by frame, then go to the tape)')
+    ap.add_argument('--wedge', type=int, default=0, help='and the Wedge')
     ap.add_argument('--show', type=int, default=3, help='how many differences to show')
     ap.add_argument('--time', action='store_true', help='and the frame times: spacewar.sh\'s model of the '
                     'PDP-1\'s time against the emulated tape\'s')
@@ -147,8 +152,20 @@ def main():
         script = [l.strip() for l in open(a.script) if l.strip()]
     else:
         script = made_up(a.seed, a.frames, ss, int(a.testword, 8))
-    orig = run_original(script)
-    port = run_bash(script, '2' if a.time else '1')
+    if a.needle or a.wedge:                   # the pilots fly in spacewar.sh; the tape gets their buttons
+        script = script[:2] + ['n %d' % a.needle, 'w %d' % a.wedge, 'r %d' % a.seed] + script[2:]
+        port = run_bash(script, '2' if a.time else '1')
+        tape = script[:2]                     # its frames as it flew them, a continue at each halt
+        for line in port:
+            if line.startswith('C '):
+                tape.append('f 1 ' + line.split()[1])
+            elif line.startswith('H '):
+                tape.append('c')
+        port = [l for l in port if not l.startswith('C ')]
+        orig = run_original(tape)
+    else:
+        orig = run_original(script)
+        port = run_bash(script, '2' if a.time else '1')
     if a.time:
         model = [int(l.split()[1]) for l in port if l.startswith('T ')]
         port = [l for l in port if not l.startswith('T ')]

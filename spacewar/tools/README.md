@@ -10,15 +10,18 @@ pseudo-terminal).
 | `fetch.sh` | downloads `spacewar3.1_24-sep-62.bin`, Steve Russell's tape of Spacewar! 3.1 (bitsavers.org; from the mirror of [spacewar1962/spacewar](https://github.com/spacewar1962/spacewar), at the commit these tools were checked with), checked by its SHA-256; it is not kept in the repository |
 | `pdp1.py` | a PDP-1 as MIT had it (no hardware multiply/divide: `mus` and `dis` are the step instructions), enough for the tape: 18-bit ones' complement, the instructions as open-simh's `pdp1_cpu.c` does them, read-in mode and `rpb` (the tape loads itself through its own loader), the Type 30 (`dpy`; its completion pulse 50 us after the point, `ioh` waiting for it), the control boxes (`iot 11`), sense switches, test word; time in 5-us memory cycles. `--dis`: the loaded core as a listing, with the 3.1 listing's names |
 | `mkstars.py` | the star catalog for `spacewar.sh` (core 06077-07750) from the tape; `--check` compares it with the script's |
-| `compare.py` | the same script to the tape and to `spacewar.sh` (`SPACEWAR_TEST=1`, see the top of `spacewar.sh`): sense switches, test word, the control boxes' word for so many frames, continue after a halt. Compared frame by frame: every point put on the display (its place, intensity and order) and the core the game keeps - the object table, all 43 variables, the random number, the Planetarium's counters, window and four list pointers. `--seed N`: two made-up pilots holding buttons for a while (turns, thrust, fire, now and then hyperspace); `--switches`, `--testword`; `--script FILE`; `--time`: also the frame times, `spacewar.sh`'s reckoning against the tape's cycles |
+| `compare.py` | the same script to the tape and to `spacewar.sh` (`SPACEWAR_TEST=1`, see the top of `spacewar.sh`): sense switches, test word, the control boxes' word for so many frames, continue after a halt. Compared frame by frame: every point put on the display (its place, intensity and order) and the core the game keeps - the object table, all 43 variables, the random number, the Planetarium's counters, window and four list pointers. `--seed N`: two made-up pilots holding buttons for a while (turns, thrust, fire, now and then hyperspace); `--switches`, `--testword`; `--script FILE`; `--time`: also the frame times, `spacewar.sh`'s reckoning against the tape's cycles; `--needle L`, `--wedge L`: `spacewar.sh`'s computer pilot flies that ship, and the tape is given its buttons as it pressed them, frame by frame (a continue at each halt) |
+| `pilots.py` | the computer pilot's levels against each other: `spacewar.sh`'s test mode (`SPACEWAR_TEST=3`, no display) flies both ships, the score shown after each game; each pairing both ways round, in parallel; won, lost, both survived, none. `--set FTOL:3=120`: a level's setting changed (the test script's `v` line), to try it |
 | `timing.py` | fits the frame's time on the PDP-1 to the work done in it, as `spacewar.sh` counts it (17500 frames of seven runs); prints the numbers the script holds, `--check` checks them |
-| `playtest.py` | `spacewar.sh` as players meet it: `-h`, wrong options, a small terminal, the scope and the console at 80x24 (the ships where the tape starts them, the sun), the pace, the keys as a terminal sends them (held 0.15 s; capitals; hyperspace and the Needle gone; four at once), the switches by 1-6, Space (stopped, nothing moves; on), Esc; the kitty keyboard protocol (asked, set, keys held through their repeats until released, two at once, given back at the end); 160x50 (the console at the right), 100x40 (a line under the scope); Ctrl-C; Ctrl-Z and `fg` from a shell; `-c`: the score at a game's end, halted, Space; the terminal as it was after each (`SPACEWAR_STATS=1` shows the control word on the console for it) |
+| `playtest.py` | `spacewar.sh` as players meet it: `-h`, wrong options, a small terminal, the scope and the console at 80x24 (the ships where the tape starts them, the sun), the pace, the keys as a terminal sends them (held 0.15 s; capitals; hyperspace and the Needle gone; four at once; the arrows, also as SS3, Space, the down arrow), the switches by 1-6, P (stopped, nothing moves; on), Esc; the kitty keyboard protocol (asked, set, keys held through their repeats until released, two at once, an arrow and Space let go one by one, given back at the end); 160x50 (the console at the right), 100x40 (a line under the scope); Ctrl-C; Ctrl-Z and `fg` from a shell; `-n 3` (the console says so, the computer presses the Needle's buttons, the arrows fly the Wedge), `-w 2` (the arrows fly the Needle), `-n 1 -w 5`; `-c`: the score at a game's end, halted, Space; the terminal as it was after each (`SPACEWAR_STATS=1` shows the control word on the console for it) |
 
     sh spacewar/tools/fetch.sh
     python3 spacewar/tools/compare.py --seed 1 --frames 2000 --time
     python3 spacewar/tools/compare.py --seed 2 --frames 2000 --switches 25 --testword 340
     python3 spacewar/tools/mkstars.py --check
     python3 spacewar/tools/timing.py --check
+    python3 spacewar/tools/compare.py --seed 3 --frames 2000 --needle 5 --wedge 2
+    python3 spacewar/tools/pilots.py --games 5 --pairs 2:1,3:2,4:3,5:4
     python3 spacewar/tools/playtest.py
 
 ## What was checked
@@ -38,7 +41,26 @@ All the same, point for point and word for word, frame by frame:
 The frame times of the same runs: the tape's 41-54 ms on the average (21 to 89), `spacewar.sh`'s reckoning off by
 0.18-0.30 ms on the average, 2.1 at most, the totals within 0.2%.
 
-`playtest.py`: all its 39 checks. At 80x24, 160x50 and 240x70 bash takes 13-15 ms of a frame's 45.
+With the computer pilot flying (its buttons given to the tape), all the same too:
+
+| Run | Frames | Points | |
+|---|---|---|---|
+| `--seed 61 --needle 5 --wedge 3` | 1500 | 285799 | 71 frames with explosions, 2 new games |
+| `--seed 62 --needle 4 --wedge 2 --switches 1` | 2500 | 494519 | angular momentum |
+| `--seed 63 --needle 1 --wedge 5 --switches 25` | 2500 | 480096 | a light star that kills |
+| `--seed 64 --wedge 3 --testword 40` | 1634 | 311737 | against the made-up pilot; a halt |
+| `--seed 71 --needle 5 --wedge 2 --time` | 2500 | 476599 | hyperspace; the frame times within 0.2 ms |
+| `--seed 72 --needle 3 --switches 15 --testword 40` | 1569 | 287111 | 3 halts |
+
+`playtest.py`: all its 56 checks. At 80x24, 160x50 and 240x70 bash takes 13-15 ms of a frame's 45; with the computer
+pilot about 20.
+
+`pilots.py --games 5` (ten games a pairing): 2 beat 1 8:2, 3 beat 1 7:2, 3 beat 2 6:0, 4 beat 3 8:2, 5 beat 4 8:1,
+5 beat 1 10:0 (the rest, both ships destroyed). The levels came out in order only after three fixes it found: the
+pilot's noise had made it fire less often rather than miss (it fired only when its error happened to be small) - now
+it fires when it believes it is on target; a pilot that looked every frame flipped between mending its orbit and
+aiming, and did neither - once mending, it now goes on until the orbit is half as wide again; and a longer range and
+a bolder orbit, given to the lower levels, made them stronger than the higher - those are the same from level 2 up.
 
 ## What was found
 

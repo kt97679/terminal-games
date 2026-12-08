@@ -20,7 +20,7 @@ modern terminal: each is one bash script, as close to the original as could be m
 | [Tetris](tet85/) | TET85, "GAME BY PAJITNOV A.L.", (C) ВЦ АН СССР 1985: Pascal, RT-11, a VT52 |
 | [Stado (СТАДО)](stado/) | STADO, «Стадо» by А.Л. Пажитнов (touches by Р.А. Бронштейн), 1988: Pascal, RT-11, the 15IE-00-013; in Russian |
 | [Adventure (ADVENT)](advent/) | ADVENT, Crowther and Woods' Colossal Cave (the 350-point version) in Russian, 1991: FORTRAN IV, RT-11, the DVK |
-| [Spacewar!](spacewar/) | Spacewar! 3.1 by Steve Russell and the MIT team, 24 Sep 1962: the PDP-1 and its Type 30 display, drawn in braille dots |
+| [Spacewar!](spacewar/) | Spacewar! 3.1 by Steve Russell and the MIT team, 24 Sep 1962: the PDP-1 and its Type 30 display, drawn in braille dots; a computer pilot added |
 | [Lines](lines/) | Color Lines, Gamos 1992 (DOS): its rules and random numbers, after a reconstruction of LINES.EXE |
 | [2048](2048/) | not a port: the puzzle of Gabriele Cirulli, 2014, written in bash with its rules |
 | [Snake](snake/) | not a port: a game in C and curses, 2013 |

@@ -5,7 +5,7 @@ Spacewar!, version 3.1 of 24 September 1962 - the last of the original team, put
 on the PDP-1's Type 30 point-plotting display, with "control boxes" built for it. This version is that program,
 routine by routine and with its names, and with its arithmetic: 18-bit words in ones' complement, as the PDP-1 had
 them. Every position, every random number and every point it puts on the display is the original's, frame by frame
-(see [`tools/`](tools/)).
+(see [`tools/`](tools/)). Not in the original: a computer pilot, at five levels, to fly either ship.
 
 > Spacewar! was conceived in 1961 by Martin Graetz, Stephen Russell, and Wayne Wiitanen. It was first realized on the
 > PDP-1 in 1962 by Stephen Russell, Peter Samson, Dan Edwards, and Martin Graetz, together with Alan Kotok, Steve
@@ -41,7 +41,8 @@ middle; Peter Samson's "Expensive Planetarium" - the real night sky, star by sta
 
 ## Running
 
-    bash spacewar/spacewar.sh
+    bash spacewar/spacewar.sh            two players
+    bash spacewar/spacewar.sh -n 3       you fly the Wedge (the arrows and Space), the computer the Needle
 
 It needs bash 5 or newer (for its clock), a UTF-8 terminal with braille characters (U+2800-28FF; any common font has
 them), and at least 80×24. A larger terminal (or a smaller font) gives a larger scope: the PDP-1's 1024×1024 points
@@ -49,6 +50,8 @@ become a square of braille dots, 2×4 to a character cell - 96×96 at 80×24, 20
 
 | Option | |
 |---|---|
+| `-n level` | the computer flies the Needle, at level 1 (a beginner) to 5 (an ace); see below |
+| `-w level` | the computer flies the Wedge; with both, the computer plays itself |
 | `-s switches` | the sense switches set, e.g. `-s 15` (see below); keys 1-6 flip them in play, as on the console |
 | `-g games` | a match of that many games, 1-31 (a tie adds one), then the score - the test word's five middle switches |
 | `-c` | the score after every game, the scores kept on - the test word's switch 12 |
@@ -58,16 +61,17 @@ become a square of braille dots, 2×4 to a character cell - 96×96 at 80×24, 20
 
 ## Keys
 
-| | Needle | Wedge |
-|---|---|---|
-| turn left | `A` | `J` |
-| turn right | `D` | `L` |
-| thrust | `S` | `K` |
-| fire | `W` | `I` |
-| hyperspace | `Q` (both turn buttons) | `U` |
+| | Needle | Wedge | or |
+|---|---|---|---|
+| turn left | `A` | `J` | ← |
+| turn right | `D` | `L` | → |
+| thrust | `S` | `K` | ↑ |
+| fire | `W` | `I` | Space |
+| hyperspace | `Q` (both turn buttons) | `U` | ↓ |
 
-`1`-`6` flip the sense switches, Space stops the game and goes on (the console's stop and continue switches), Esc
-ends it; Ctrl-Z suspends, Ctrl-C quits.
+The arrows, Space and ↓ fly the Wedge - or the Needle, when the computer flies the Wedge (`-w`). `1`-`6` flip the
+sense switches, P stops the game and goes on (the console's stop and continue switches), Esc ends it; Ctrl-Z
+suspends, Ctrl-C quits. At a halt (the score, below) Space, Enter or P goes on.
 
 The control boxes had buttons held down, and a terminal does not say when a key is let go. Where the terminal speaks
 the [kitty keyboard protocol](https://sw.kovidgoyal.net/kitty/keyboard-protocol/) (kitty, foot, Ghostty, Alacritty
@@ -98,6 +102,29 @@ The sense switches, as the program reads them:
 | 4 | no stars in the background |
 | 5 | the star kills: a ship that falls into it explodes (off: the ship is thrown to the antipode, the scope's corners) |
 | 6 | no star: no sun, no gravity |
+
+## The computer pilot
+
+`-n` and `-w` hand a ship to a pilot that is not in the original: it presses that ship's buttons, frame by frame,
+as a person at its control box would, judging from what is on the scope - where the ships and torpedoes are, how
+they move, which way it points. The game itself is unchanged (`tools/compare.py --needle`, `--wedge` give the tape
+the buttons it pressed, and the two play the same). It turns toward where its torpedo would meet the other ship
+and fires when it thinks it is on target and near enough; it keeps out of the star by building an orbit, thrusting
+sideways, when its course would take it too close (a ship can't thrust straight away from the star: near it the
+pull is far stronger than the rockets). The levels:
+
+| Level | Looks again every | Judges the lead within | Also |
+|---|---|---|---|
+| 1 | 12 frames | 10° | aims where the ship is, not ahead of it; doesn't mind the star; fires at random now and then |
+| 2 | 8 frames | 5° | leads the target, keeps an orbit |
+| 3 | 5 frames | 3° | |
+| 4 | 3 frames | 1.6° | |
+| 5 | every frame | 0.5° | jumps to hyperspace when a torpedo is about to hit |
+
+Each level against another (`tools/pilots.py`, ten games each, five with each ship): 2 beat 1 eight times, lost
+twice; 3 beat 2 six times, both died in four; 4 beat 3 eight to two; 5 beat 4 eight to one (both died once); 5 beat 1
+ten to none. A frame is about 45 ms: level 3 looks again about as often as a quick person reacts, level 5 much
+faster.
 
 ## How it is drawn and timed
 

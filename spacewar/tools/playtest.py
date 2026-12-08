@@ -82,7 +82,7 @@ def kitty(t):
 # 1. -h, wrong options, a small terminal
 p = subprocess.run(['bash', SH, '-h'], capture_output=True, text=True)
 check('-h prints the options and the keys', p.returncode == 0 and '-s switches' in p.stdout and 'Esc' in p.stdout)
-for bad in (['-s', '7'], ['-g', '0'], ['-g', '32'], ['-m', '5'], ['-z']):
+for bad in (['-s', '7'], ['-g', '0'], ['-g', '32'], ['-m', '5'], ['-n', '6'], ['-w', 'x'], ['-z']):
     p = subprocess.run(['bash', SH] + bad, capture_output=True, text=True)
     check('%s is refused' % ' '.join(bad), 'usage' in p.stdout)
 t = Terminal(['bash', SH], tag='sw-small', cols=79, rows=24, env=ENV)
@@ -94,9 +94,10 @@ t.cleanup()
 t = Terminal(['bash', SH], tag='sw', env=ENV)
 run(t, 1.5)
 s = screen(t)
-check('the console: the title, the scores, the switches, the keys',
+check('the console: the title, the scores, the switches, the keys, the arrows under the Wedge\'s',
       'SPACEWAR! 3.1' in s and re.search(r'Needle\s+0', s) and re.search(r'Wedge\s+0', s) and
-      'switches . . . . . .' in s and 'A D  S  W  Q' in s, '')
+      'switches . . . . . .' in s and 'A D  S  W  Q' in s and
+      t.lines()[10][54:].startswith('or      \u2190 \u2192  \u2191 Spc \u2193'), t.lines()[10][52:])
 d = dots(t)
 needle = [p for p in d if p[0] <= 7 and 30 <= p[1] <= 52]
 wedge = [p for p in d if p[0] >= 15 and 5 <= p[1] <= 26]
@@ -110,25 +111,32 @@ fps = (t.raw.count(b'cw ') - n0) / 4.0
 check('the pace: about 21 frames a second, as the PDP-1 drew them', 17 <= fps <= 24, '%.1f' % fps)
 
 # 3. the keys as a terminal sends them: each held a moment
-send(t, 's', 0.06)
+send(t, 's', 0.1)
 a = cw(t)
 run(t, 0.4)
 check('s: the Needle\'s thrust for a moment, then off', a == '100000' and cw(t) == '000000', '%s then %s' % (a, cw(t)))
-send(t, 'K', 0.06)
+send(t, 'K', 0.1)
 check('K (a capital): the Wedge\'s thrust', cw(t) == '000002', cw(t))
 run(t, 0.4)
-send(t, 'w', 0.06)
+send(t, 'w', 0.1)
 check('w: the Needle fires', cw(t) == '040000', cw(t))
 run(t, 0.4)
 box = dots(t, rows=range(0, 12), cols=range(33, 53))     # the Needle (it has fallen a little) and some stars
-send(t, 'q', 0.06)
+send(t, 'q', 0.1)
 check('q: both of the Needle\'s turn buttons, hyperspace', cw(t) == '600000', cw(t))
 run(t, 0.5)
 gone = box - dots(t, rows=range(0, 12), cols=range(33, 53))
 check('the Needle gone into hyperspace', len(gone) >= 3, '%d of %d cells there gone' % (len(gone), len(box)))
-send(t, 'adjl', 0.06)
+send(t, 'adjl', 0.1)
 check('a d j l together: four buttons', cw(t) == '600014', cw(t))
 run(t, 0.4)
+for keys, word, name in (('\x1b[D', '000010', 'the left arrow: the Wedge turns left'),
+                         ('\x1bOC', '000004', 'the right arrow (in the application mode): right'),
+                         ('\x1b[A', '000002', 'the up arrow: thrust'), (' ', '000001', 'Space: fire'),
+                         ('\x1b[B', '000014', 'the down arrow: hyperspace')):
+    send(t, keys, 0.1)
+    check(name, cw(t) == word, cw(t))
+    run(t, 0.4)
 send(t, '1', 0.3)
 send(t, '5', 0.3)
 check('1 and 5 flip sense switches 1 and 5', 'switches 1 . . . 5 .' in screen(t))
@@ -136,13 +144,13 @@ send(t, '1', 0.1)
 send(t, '5', 0.3)
 check('and back', 'switches . . . . . .' in screen(t))
 
-# 4. Space stops and goes on; Esc ends; the terminal as it was
-send(t, ' ', 0.4)
+# 4. P stops and goes on; Esc ends; the terminal as it was
+send(t, 'p', 0.4)
 s1 = screen(t)
 run(t, 0.6)
-check('Space: stopped, the message, nothing moves', 'stopped - Space goes on' in s1 and screen(t) == s1)
-send(t, ' ', 0.6)
-check('Space again: on', 'stopped' not in screen(t) and screen(t) != s1)
+check('P: stopped, the message, nothing moves', 'stopped - P goes on' in s1 and screen(t) == s1)
+send(t, 'p', 0.6)
+check('P again: on', 'stopped' not in screen(t) and screen(t) != s1)
 send(t, '\x1b', 0.1)
 ok, same = ended(t)
 check('Esc: the end, the terminal as it was', ok and same)
@@ -168,6 +176,14 @@ check('j and i held together, then j let go', a == '000011' and cw(t) == '000001
 send(t, '\x1b[105;1:3u', 0.2)
 send(t, '\x1b[50u\x1b[50;1:3u', 0.4)
 check('2 by the protocol flips switch 2', 'switches . 2 . . . .' in screen(t))
+send(t, '\x1b[A', 0.3)
+send(t, '\x1b[32u', 0.4)
+a = cw(t)
+send(t, '\x1b[1;1:3A', 0.3)
+b = cw(t)
+send(t, '\x1b[32;1:3u', 0.3)
+check('the up arrow and Space held by the protocol, then let go one by one',
+      a == '000003' and b == '000001' and cw(t) == '000000', '%s %s %s' % (a, b, cw(t)))
 send(t, '\x1b[27u', 0.1)
 ok, same = ended(t)
 check('Esc by the protocol: the end, the protocol given back', ok and same and t.raw.rfind(b'\x1b[<u') >
@@ -213,7 +229,42 @@ run(t, 0.5)
 check('Esc: back at the shell', 'back42' in screen(t))
 t.cleanup()
 
-# 7. -c: the game's end, the score in the console's lights, the halt, Space (no buttons: the ships fall together)
+# 7. the computer: -n 3 flies the Needle, the arrows the Wedge; -w 2 the Wedge, the arrows the Needle; both
+t = Terminal(['bash', SH, '-n', '3'], tag='sw-n', env=ENV)
+run(t, 1.0)
+check('-n 3: the console says so, the arrows under the Wedge', 'Needle  computer, 3' in screen(t) and
+      t.lines()[10][54:].startswith('or      \u2190'), t.lines()[10][52:])
+words = set()
+for _ in range(40):
+    run(t, 0.1)
+    words.add(cw(t))
+check('the computer presses the Needle\'s buttons', any(w and w[:2] != '00' for w in words), ' '.join(sorted(words)))
+send(t, '\x1b[D', 0.1)
+check('the left arrow turns the Wedge', cw(t)[-2:] == '10', cw(t))
+send(t, '\x1b', 0.1)
+ok, same = ended(t)
+check('Esc', ok and same)
+t.cleanup()
+t = Terminal(['bash', SH, '-w', '2'], tag='sw-w', env=ENV)
+run(t, 1.0)
+check('-w 2: the console says so, the arrows under the Needle', 'Wedge   computer, 2' in screen(t) and
+      t.lines()[9][54:].startswith('or      \u2190') and 'Wedge   computer' in t.lines()[10], t.lines()[10][52:])
+send(t, '\x1b[A', 0.1)
+check('the up arrow: the Needle\'s thrust', int(cw(t), 8) & 0o100000, cw(t))
+send(t, '\x1b', 0.1)
+ok, same = ended(t)
+check('Esc', ok and same)
+t.cleanup()
+t = Terminal(['bash', SH, '-n', '1', '-w', '5'], tag='sw-nw', env=ENV)
+run(t, 3.0)
+check('-n 1 -w 5: two computers, no keys on the console',
+      'Needle  computer, 1' in screen(t) and 'Wedge   computer, 5' in screen(t) and 'turn' not in screen(t))
+send(t, '\x1b', 0.1)
+ok, same = ended(t)
+check('Esc', ok and same)
+t.cleanup()
+
+# 8. -c: the game's end, the score in the console's lights, the halt, Space (no buttons: the ships fall together)
 t = Terminal(['bash', SH, '-c'], tag='sw-c', env=ENV)
 end = time.time() + 45
 while time.time() < end and 'goes on' not in screen(t):
