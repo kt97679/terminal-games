@@ -5,8 +5,8 @@
 # Rocks: a game in the manner of the 1979 arcade game Asteroids, written in pure bash, drawn in braille dots
 #
 # Not a port: written from the genre's rules; the shapes, the numbers and the rest are this game's own. A ship
-# in the middle of a field of drifting rocks; space wraps round at the edges. The ship turns (and spins on,
-# slowing a little: angular momentum, unless -m), thrusts (and drifts on, slowing a little), fires - four
+# in the middle of a field of drifting rocks; space wraps round at the edges. The ship turns (and spins on:
+# angular momentum, as in Spacewar!, unless -m), thrusts (and drifts on, slowing a little), fires - four
 # shots in flight at most - and jumps through hyperspace to a random place. A shot breaks a large rock into
 # two medium ones, a medium one into two small, a small one to dust: 20, 50 and 100 points. Now and then a
 # flying saucer crosses, firing: a large one at random (200 points), a small one at the ship, the better the
@@ -25,10 +25,10 @@ export LC_ALL=C
 
 usage() {
     echo "usage: $0 [-l] [-m] [-s seed] [-h]"
-    echo "  -l       the keys as a terminal sends them, each press held a moment (by default the kitty keyboard"
+    echo "  -l       the keys as a terminal sends them, each press held 4 frames (by default the kitty keyboard"
     echo "           protocol is used where the terminal has it: a key is held as long as it is)"
     echo "  -m       no angular momentum: the ship turns only while a turn key is held, at a steady rate (by"
-    echo "           default the turn keys speed its spin up and slow it down, and the spin goes on)"
+    echo "           default the turn keys speed its spin up and slow it down, and the spin goes on as it is)"
     echo "  -s seed  the same rocks and saucers for the same keys at the same moments"
     echo "keys: left/right or A/D turn, up or W thrust, Space fire, down or S hyperspace; P stop/continue; Esc end"
     exit 0
@@ -58,7 +58,7 @@ declare -ai SIN=(0 401 799 1189 1567 1931 2276 2598 2896 3166 3406 3612 3784 392
 declare -i WH=196608 WW=341906 FRAME=33333
 declare -i TURN=6 ACC=64 VMAX=2048 SHOTV=2816 SHOTLIFE=36 SHOTS=4 NOSE=22 SHIPR=11 HYPT=24
 # The ship's spin, in 1/65536 of a turn a frame: SPIN more a frame with a turn key, at most TURN/256 of a turn
-# (as fast as it turns with -m); like its speed, slowing down by a 64th every frame.
+# (as fast as it turns with -m); nothing slows it but the other key (as with Spacewar!'s sense switch 1).
 declare -i SPIN=96 SPINMAX=TURN*256
 declare -ai RR=(0 13 26 52) RVMIN=(0 450 300 200) RVMAX=(0 850 600 400) RPTS=(0 100 50 20)
 declare -ai UR=(0 18 9) UV=(0 512 768) UPTS=(0 200 1000) UFIRE=(0 36 28)
@@ -322,9 +322,8 @@ step() { # a frame of the game
     if ((ALIVE && HYP)); then
         if ((--HYP == 0)); then rnd; ((SX = RN % WW)); rnd; ((SY = RN % WH, SVX = 0, SVY = 0, SW = 0)); fi
     elif ((ALIVE)); then
-        if ((MOMENTUM)); then                      # the spin: sped up or slowed by the keys, then a 64th less
-            ((SW += KTURN * SPIN, SW -= SW > 0 ? (SW + 63) >> 6 : -((63 - SW) >> 6),
-              SW > SPINMAX && (SW = SPINMAX), SW < -SPINMAX && (SW = -SPINMAX)))
+        if ((MOMENTUM)); then                      # the spin: sped up or slowed by the keys, else going on
+            ((SW += KTURN * SPIN, SW > SPINMAX && (SW = SPINMAX), SW < -SPINMAX && (SW = -SPINMAX)))
         else
             ((SW = KTURN * SPINMAX))
         fi
@@ -522,12 +521,13 @@ message() { # lines over the middle of the field, | between them
 redraw() { SHOWN=(); STATUS=''; MSGSHOWN=''; printf '\e[0m\e[H\e[2J'; }
 
 # ---- the keys ---------------------------------------------------------------------------------------------
-# With the kitty keyboard protocol a key is down from its press to its release; without it each key counts as
-# down for HOLD microseconds after it came (its auto-repeat keeps it down). Fire and hyperspace go by presses.
+# With the kitty keyboard protocol a key is down from its press to its release (and for a frame at least);
+# without it each key counts as down for the HOLD frames after it came (its auto-repeat keeps it down): so many
+# frames, not so long, that a press turns or spins the ship the same each time. Fire and hyperspace go by presses.
 declare -A KEYS=([left]=left [a]=left [right]=right [d]=right [up]=thrust [w]=thrust [space]=fire [f]=fire
                  [down]=hyper [s]=hyper)
-declare -Ai DOWN=() UNTIL=()
-declare -i KITTY=0 HOLD=150000 PAUSED=0 GO=0 QUIT=0 PFIRE=0 PHYPER=0 NOW=0
+declare -Ai DOWN=() UNTIL=() TAPPED=()
+declare -i KITTY=0 HOLD=4 PAUSED=0 GO=0 QUIT=0 PFIRE=0 PHYPER=0 NOW=0
 now_us() { local t=${EPOCHREALTIME/[.,]/}; NOW=$((10#$t)); }
 key_there() { read -t 0 <&0; }
 snore_us() { # sleeps $1 microseconds
@@ -562,13 +562,13 @@ key_event() { # key_event KEY KIND: KIND 1 down, 2 repeat, 3 up
         (($2 != 3)) && [[ $what == fire ]] && PFIRE=1       # a shot a press, or as the key repeats
         if (($2 == 1)) || ((!KITTY && $2 != 3)); then
             [[ $what == hyper ]] && PHYPER=1
-            [[ $what == left ]] && { unset 'DOWN[right]' 'UNTIL[right]'; }
-            [[ $what == right ]] && { unset 'DOWN[left]' 'UNTIL[left]'; }
+            [[ $what == left ]] && { unset 'DOWN[right]' 'UNTIL[right]' 'TAPPED[right]'; }
+            [[ $what == right ]] && { unset 'DOWN[left]' 'UNTIL[left]' 'TAPPED[left]'; }
         fi
         if ((KITTY)); then
-            if (($2 == 3)); then unset "DOWN[$what]"; else DOWN[$what]=1; fi
+            if (($2 == 3)); then unset "DOWN[$what]"; else DOWN[$what]=1 TAPPED[$what]=1; fi
         else
-            now_us; UNTIL[$what]=NOW+HOLD
+            UNTIL[$what]=FRAMES+HOLD
         fi
         [[ $what == fire ]] && (($2 == 1)) && GO=1
         return
@@ -622,10 +622,10 @@ take_keys() { # KTURN, KTHRUST, KFIRE, KHYPER for this frame
     local k
     local -A on=()
     if ((KITTY)); then
-        for k in "${!DOWN[@]}"; do on[$k]=1; done
+        for k in "${!DOWN[@]}" "${!TAPPED[@]}"; do on[$k]=1; done
+        TAPPED=()
     else
-        now_us
-        for k in "${!UNTIL[@]}"; do if ((UNTIL[$k] > NOW)); then on[$k]=1; else unset "UNTIL[$k]"; fi; done
+        for k in "${!UNTIL[@]}"; do if ((UNTIL[$k] > FRAMES)); then on[$k]=1; else unset "UNTIL[$k]"; fi; done
     fi
     ((KTURN = ${on[right]:-0} - ${on[left]:-0}, KTHRUST = ${on[thrust]:-0}, KFIRE = PFIRE, KHYPER = PHYPER,
       PFIRE = 0, PHYPER = 0))
@@ -644,14 +644,14 @@ kitty_probe() { # does the terminal speak the kitty keyboard protocol? (half a s
 }
 
 wait_go() { # until Space, Enter or P (or Esc)
-    DOWN=() UNTIL=()
+    DOWN=() UNTIL=() TAPPED=()
     GO=0
     while ((!QUIT)); do
         key_within_us 200000 || continue
         read_keys
         ((GO)) && break
     done
-    PAUSED=0 GO=0 PFIRE=0 PHYPER=0 DOWN=() UNTIL=()
+    PAUSED=0 GO=0 PFIRE=0 PHYPER=0 DOWN=() UNTIL=() TAPPED=()
     ((QUIT)) && exit 0
 }
 
@@ -707,7 +707,7 @@ play() {
             PAUSED=0
         fi
         if ((MODE != 1 && GO && (MODE == 0 || OVERT == 0))); then
-            GO=0; save_best; new_game; MSG=''; DOWN=() UNTIL=(); PFIRE=0
+            GO=0; save_best; new_game; MSG=''; DOWN=() UNTIL=() TAPPED=(); PFIRE=0
         fi
         GO=0
         take_keys

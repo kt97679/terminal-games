@@ -158,6 +158,15 @@ check('Space: a game - three ships, the first wave, the title gone', st['ships']
       'R O C K S' not in s, st)
 mid = dots(t, rows=range(9, 15), cols=range(36, 44))
 check('the ship in the middle', len(mid) >= 2, mid)
+send(t, 'd', 0.4)
+a0 = stat(t)['angle']
+run(t, 0.4)
+a1 = stat(t)['angle']
+send(t, 'a', 0.4)
+a2 = stat(t)['angle']
+run(t, 0.5)
+check('a press of d: the ship spins on; one of a: it stops (each press 4 frames, the same push)',
+      a1 != a0 and stat(t)['angle'] == a2 and a2 != 0, (a0, a1, a2, stat(t)['angle']))
 send(t, 'd', 0.05)
 a = keys(t)
 run(t, 0.4)
@@ -192,7 +201,11 @@ send(t, '\x1b[B', 0.3)
 check('the down arrow: hyperspace', stat(t)['jumped'] == 1)
 check('the ship gone', len(box - dots(t, rows=range(6, 18), cols=range(30, 50))) >= 1)
 run(t, 1.0)
-send(t, 's', 0.3)
+for k in range(4):                     # (the ship may have come back on a rock: then 2.5 s for a new one)
+    send(t, 's', 0.3)
+    if stat(t)['jumped'] == 2:
+        break
+    run(t, 1.0)
 check('s: hyperspace again', stat(t)['jumped'] == 2)
 
 # 4. P stops and goes on; Esc ends; the terminal as it was
@@ -219,6 +232,13 @@ check('a ~/.rocks with no number in it: the best 0', stat(t)['best'] == 0, stat(
 send(t, '\x1b[32u', 0.1)
 send(t, '\x1b[32;1:3u', 0.5)
 check('Space by the protocol: a game', stat(t)['ships'] == 3)
+send(t, '\x1b[100u\x1b[100;1:3u', 0.4)
+check('d pressed and let go within a frame: a frame\'s push, the ship spinning slowly', stat(t)['angle'] > 0,
+      stat(t)['angle'])
+send(t, '\x1b[97u\x1b[97;1:3u', 0.3)
+a = stat(t)['angle']
+run(t, 0.4)
+check('... the same with a: stopped', stat(t)['angle'] == a, (a, stat(t)['angle']))
 send(t, '\x1b[100u', 0.8)
 a = keys(t)
 send(t, '\x1b[100;1:2u', 0.3)
@@ -301,8 +321,8 @@ send(t, ' ', 0.5)
 send(t, 'd', 0.4)
 a = stat(t)['angle']
 run(t, 0.4)
-check('-m: d turns the ship while it is held, then it stops turning', a > 0 and stat(t)['angle'] == a,
-      (a, stat(t)['angle']))
+check('-m: d turns the ship while it is held (4 frames, 24/256 of a turn), then it stops turning',
+      a == 24 and stat(t)['angle'] == a, (a, stat(t)['angle']))
 fcntl.ioctl(t.fd, termios.TIOCSWINSZ, struct.pack('HHHH', 50, 160, 0, 0))
 t.screen.resize(50, 160)
 run(t, 1.5)

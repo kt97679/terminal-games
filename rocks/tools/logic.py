@@ -5,14 +5,14 @@
 placed, keys given frame by frame; see the top of test_main in rocks.sh): a shot breaks a large rock into two medium
 (20 points), a medium into two small (50), a small to dust (100); four shots in flight at most, one every third
 frame at most, each lasting 35 frames; space wraps round; a turn key speeds the ship's spin up (96/65536 of a turn a
-frame, to at most 6/256 a frame) and the other one slows it, and it spins on, slowing a 64th a frame, until it
-stops; with -m (MOMENTUM 0) it turns 6/256 a frame while the key is held, and no more; the ship thrusts, drifts
-slower and no faster than its top speed; a rock hitting the ship destroys it and scores; a new ship comes in the
-middle 75 frames later, if nothing is near there; the last ship lost, the game is over and the best score kept; a
-ship more at 10000; a cleared field brings the next wave, 2 + 2 x wave rocks, up to 11; hyperspace: gone 24 frames,
-then somewhere, at rest, nothing hitting it meanwhile; saucers: when they come, large and small by the score, 200
-and 1000 points, they leave at the far edge, their shots destroy the ship and break rocks (no points), a saucer and
-a rock destroy each other, the small one aims at the ship.
+frame, to at most 6/256 a frame) and the other one slows it, and nothing else does: it spins on; with -m (MOMENTUM
+0) it turns 6/256 a frame while the key is held, and no more; the ship thrusts, drifts slower and no faster than its
+top speed; a rock hitting the ship destroys it and scores; a new ship comes in the middle 75 frames later, if
+nothing is near there; the last ship lost, the game is over and the best score kept; a ship more at 10000; a cleared
+field brings the next wave, 2 + 2 x wave rocks, up to 11; hyperspace: gone 24 frames, then somewhere, at rest,
+nothing hitting it meanwhile; saucers: when they come, large and small by the score, 200 and 1000 points, they leave
+at the far edge, their shots destroy the ship and break rocks (no points), a saucer and a rock destroy each other,
+the small one aims at the ship.
 
     python3 rocks/tools/logic.py
 """
@@ -87,21 +87,21 @@ check('space wraps round: the shot leaves at the right, comes in at the left', m
 # the ship
 fs = play('new', 'clear', 'rock 3 100 100 0 0', 'ship 667 384 0', 'f 30 r', 'f 400')
 w = [f.w for f in fs]
-check('a turn key held: the spin faster each frame, 96 more and a 64th less, to 6/256 of a turn a frame',
-      w[0] == 94 and all(w[k + 1] > w[k] for k in range(17)) and set(w[18:30]) == {1536}, w[:20])
+check('a turn key held: the spin 96/65536 of a turn a frame faster, to 6/256 of a turn a frame',
+      w[:16] == [96 * (k + 1) for k in range(16)] and set(w[16:30]) == {1536}, w[:17])
 turned = 0
 ok = True
 for f in fs:
     turned += f.w
     ok = ok and f.a == (turned >> 8) & 255
 check('... the ship turning by its spin each frame', ok and fs[29].a != fs[0].a)
-check('let go: it spins on, a 64th slower each frame', w[30] == 1512 and all(w[k + 1] < w[k] for k in range(30, 200))
-      and 500 < w[94] < 600 and fs[31].a != fs[30].a, (w[30], w[94]))
-check('... until it stops, from its top spin 1.4 turns on', w[-1] == 0 and fs[-1].a == fs[-2].a and
-      1.3 < (sum(w[30:]) / 65536) < 1.45, sum(w[30:]) / 65536)
-fs2 = play('new', 'clear', 'rock 3 100 100 0 0', 'ship 667 384 0', 'f 30 r', 'f 10 l', 'f 30 l')
-check('the other key slows it faster, then spins it the other way', fs2[39].w < w[39] - 800 and
-      fs2[39].w > 0 and fs2[-1].w < 0, (w[39], fs2[39].w, fs2[-1].w))
+check('let go: it spins on as it was, and on (nothing slows it)', set(w[30:]) == {1536} and
+      all((fs[k + 1].a - fs[k].a) % 256 in (5, 6, 7) for k in range(30, 429)), set(w[30:]))
+fs2 = play('new', 'clear', 'rock 3 100 100 0 0', 'ship 667 384 0', 'f 10 r', 'f 30', 'f 10 l', 'f 30', 'f 7 l')
+w2 = [f.w for f in fs2]
+check('the other key, as long: the spin stopped, the ship still', w2[39] == 960 and w2[49:80] == [0] * 31 and
+      len(set(f.a for f in fs2[49:80])) == 1, (w2[39], w2[49], w2[79]))
+check('... longer: spinning the other way', w2[-1] == -672 and fs2[-1].a != fs2[-2].a, w2[-1])
 fs = play('new', 'clear', 'rock 3 100 100 0 0', 'ship 667 384 0', 'set MOMENTUM 0', 'f 10 r', 'f 10 l', 'f 1 l',
           'f 5')
 check('-m: it turns 6/256 a frame while a key is held, both ways', fs[9].a == 60 and fs[19].a == 0 and

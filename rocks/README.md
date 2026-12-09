@@ -37,7 +37,7 @@ game. Resizing the terminal resizes the field, with everything in it.
 
 | Option | |
 |---|---|
-| `-l` | the keys as a terminal sends them, each press held a moment (see below) |
+| `-l` | the keys as a terminal sends them, each press held 4 frames (see below) |
 | `-m` | no angular momentum: the ship turns only while a turn key is held, at a steady rate |
 | `-s seed` | a number: the same rocks and saucers for the same keys at the same moments |
 | `-h` | the options and the keys |
@@ -56,22 +56,23 @@ game. Resizing the terminal resizes the field, with everything in it.
 | Ctrl-Z | suspend; `fg` brings the game back |
 
 Where the terminal has the kitty keyboard protocol (kitty, WezTerm, foot, Ghostty and others) the game asks for it,
-and a key is held from its press to its release; two keys held together both count. Elsewhere, and with `-l`, a key
-counts as held for 0.15 s after each press and after each of its auto-repeats, so holding it works once the repeats
-begin (there is a gap after the first press, as long as the terminal's repeat delay). Fire fires once a press, and
-as the key repeats, at most ten shots a second; hyperspace jumps once a press.
+and a key is held from its press to its release (and for a frame at least, however short the press); two keys held
+together both count. Elsewhere, and with `-l`, a key counts as held for the 4 frames (0.13 s) after each press and
+after each of its auto-repeats, so holding it works once the repeats begin (there is a gap after the first press, as
+long as the terminal's repeat delay) - frames, not time, so that every press turns the ship as far, or spins it as
+much, as any other. Fire fires once a press, and as the key repeats, at most ten shots a second; hyperspace jumps
+once a press.
 
 ## The rules
 
 The world is 768 units high and as wide as the terminal's shape makes it (1335 at 80×24); it wraps round at every
 edge, for everything in it. 30 frames a second.
 
-- Turning has angular momentum: a turn key speeds the ship's spin up, to a turn in 1.4 s at most (reached in 0.6 s),
-  and the other one slows it down and then spins it the other way. Let go, and the ship spins on, slowing down by a
-  64th every frame as its speed does: from its fastest spin it goes on for about 1.4 turns, most of them in the next
-  five seconds; a key held for 0.15 s (a press, without the kitty protocol) leaves it spinning for about a third of
-  a turn. To stop sooner, turn the other way about as long. With `-m` the ship turns only while a turn key is held,
-  a turn in 1.4 s.
+- Turning has angular momentum, as in [Spacewar!](../spacewar/) with its first sense switch on: a turn key speeds the ship's spin
+  up, by as much each frame, to a turn in 1.4 s at most (reached in half a second), and the other key slows it down
+  by as much, then spins it the other way. Nothing else slows the spin: let go, and the ship spins on as it was, for
+  ever. To stop it, turn the other way as long as it was turned - without the kitty protocol, a press of one key
+  undoes a press of the other. With `-m` the ship turns only while a turn key is held, a turn in 1.4 s.
 - Thrust speeds the ship up along its heading, to at most 8 units a frame; without thrust it slows down by a 64th
   every frame.
 - Shots: four in flight at most, 11 units a frame on top of the ship's speed, lasting 35 frames (1.2 s).
