@@ -4,14 +4,15 @@
 
 # Rocks: a game in the manner of the 1979 arcade game Asteroids, written in pure bash, drawn in braille dots
 #
-# Not a port: written from the genre's rules; the shapes, the numbers and the rest are this game's own. A
-# ship in the middle of a field of drifting rocks; space wraps round at the edges. The ship turns, thrusts
-# (and drifts on, slowing a little), fires - four shots in flight at most - and jumps through hyperspace to
-# a random place. A shot breaks a large rock into two medium ones, a medium one into two small, a small one
-# to dust: 20, 50 and 100 points. Now and then a flying saucer crosses, firing: a large one at random (200
-# points), a small one at the ship, the better the higher the score (1000). Rocks, saucers and their shots
-# destroy the ship (and the ship what it hits, for the points); three ships, one more every 10000 points. A
-# cleared field brings the next wave, two rocks more each time, up to eleven.
+# Not a port: written from the genre's rules; the shapes, the numbers and the rest are this game's own. A ship
+# in the middle of a field of drifting rocks; space wraps round at the edges. The ship turns (and spins on,
+# slowing a little: angular momentum, unless -m), thrusts (and drifts on, slowing a little), fires - four
+# shots in flight at most - and jumps through hyperspace to a random place. A shot breaks a large rock into
+# two medium ones, a medium one into two small, a small one to dust: 20, 50 and 100 points. Now and then a
+# flying saucer crosses, firing: a large one at random (200 points), a small one at the ship, the better the
+# higher the score (1000). Rocks, saucers and their shots destroy the ship (and the ship what it hits, for the
+# points); three ships, one more every 10000 points. A cleared field brings the next wave, two rocks more each
+# time, up to eleven.
 #
 # The field is the whole terminal, two by four dots to a character; sizes and speeds are reckoned in its
 # height, so the game is the same at any size, only finer on a larger one. 30 frames a second.
@@ -23,18 +24,21 @@ set -u
 export LC_ALL=C
 
 usage() {
-    echo "usage: $0 [-l] [-s seed] [-h]"
+    echo "usage: $0 [-l] [-m] [-s seed] [-h]"
     echo "  -l       the keys as a terminal sends them, each press held a moment (by default the kitty keyboard"
     echo "           protocol is used where the terminal has it: a key is held as long as it is)"
+    echo "  -m       no angular momentum: the ship turns only while a turn key is held, at a steady rate (by"
+    echo "           default the turn keys speed its spin up and slow it down, and the spin goes on)"
     echo "  -s seed  the same rocks and saucers for the same keys at the same moments"
     echo "keys: left/right or A/D turn, up or W thrust, Space fire, down or S hyperspace; P stop/continue; Esc end"
     exit 0
 }
 
-declare -i LEGACY=0 SEED=0 SEEDSET=0
-while getopts ":ls:h" opt; do
+declare -i LEGACY=0 SEED=0 SEEDSET=0 MOMENTUM=1
+while getopts ":lms:h" opt; do
     case $opt in
         l) LEGACY=1 ;;
+        m) MOMENTUM=0 ;;
         s) [[ $OPTARG =~ ^[0-9]{1,9}$ ]] || usage; SEED=10#$OPTARG SEEDSET=1 ;;
         *) usage ;;
     esac
@@ -53,6 +57,9 @@ declare -ai SIN=(0 401 799 1189 1567 1931 2276 2598 2896 3166 3406 3612 3784 392
     -1931 -1567 -1189 -799 -401)
 declare -i WH=196608 WW=341906 FRAME=33333
 declare -i TURN=6 ACC=64 VMAX=2048 SHOTV=2816 SHOTLIFE=36 SHOTS=4 NOSE=22 SHIPR=11 HYPT=24
+# The ship's spin, in 1/65536 of a turn a frame: SPIN more a frame with a turn key, at most TURN/256 of a turn
+# (as fast as it turns with -m); like its speed, slowing down by a 64th every frame.
+declare -i SPIN=96 SPINMAX=TURN*256
 declare -ai RR=(0 13 26 52) RVMIN=(0 450 300 200) RVMAX=(0 850 600 400) RPTS=(0 100 50 20)
 declare -ai UR=(0 18 9) UV=(0 512 768) UPTS=(0 200 1000) UFIRE=(0 36 28)
 declare -i UBV=1536 UBLIFE=50 EXTRA=10000
@@ -65,7 +72,8 @@ declare -ai RX=() RY=() RVX=() RVY=() RS=() RK=()            # rocks: place, spe
 declare -ai BX=() BY=() BVX=() BVY=() BL=()                  # the ship's shots: place, speed, frames to live
 declare -ai QX=() QY=() QVX=() QVY=() QL=()                  # the saucer's shots
 declare -ai PX=() PY=() PVX=() PVY=() PL=()                  # sparks
-declare -i SX=0 SY=0 SVX=0 SVY=0 SA=0 ALIVE=0 HYP=0 DEAD=0 FLAME=0 COOL=0 WAIT=0
+declare -i SX=0 SY=0 SVX=0 SVY=0 SA=0 SAF=0 SW=0 ALIVE=0 HYP=0 DEAD=0 FLAME=0 COOL=0 WAIT=0
+# the ship: place, speed, heading (SA in 1/256 of a turn; SAF in 1/65536), spin (SW, 1/65536 of a turn a frame)
 declare -i US=0 UX=0 UY=0 UVX=0 UVY=0 UTIME=600 UFT=0 UTURN=0                  # the saucer: size 1, 2 (0 none)
 declare -i SCORE=0 BEST=0 SHIPS=0 WAVE=0 NEXT=0 MODE=0 FRAMES=0 CLEAR=0 NROCKS=0 OVERT=0
 # MODE: 0 the rocks drifting before a game, 1 a game, 2 a game over
@@ -303,7 +311,7 @@ wave() { # the next wave: rocks along the edges, away from the ship
 new_game() {
     RX=() RY=() RVX=() RVY=() RS=() RK=() BL=() QL=() PL=()
     ((SCORE = 0, SHIPS = 3, WAVE = 0, NEXT = EXTRA, MODE = 1, NROCKS = 0, US = 0, UTIME = 600, CLEAR = 0))
-    ((SX = WW / 2, SY = WH / 2, SVX = 0, SVY = 0, SA = 0, ALIVE = 1, HYP = 0, DEAD = 0))
+    ((SX = WW / 2, SY = WH / 2, SVX = 0, SVY = 0, SA = 0, SAF = 0, SW = 0, ALIVE = 1, HYP = 0, DEAD = 0))
     wave
 }
 
@@ -312,9 +320,15 @@ step() { # a frame of the game
     ((FRAMES++))
     # the ship
     if ((ALIVE && HYP)); then
-        if ((--HYP == 0)); then rnd; ((SX = RN % WW)); rnd; ((SY = RN % WH, SVX = 0, SVY = 0)); fi
+        if ((--HYP == 0)); then rnd; ((SX = RN % WW)); rnd; ((SY = RN % WH, SVX = 0, SVY = 0, SW = 0)); fi
     elif ((ALIVE)); then
-        ((SA = (SA + KTURN * TURN) & 255, k = SA >> 2, FLAME = KTHRUST))
+        if ((MOMENTUM)); then                      # the spin: sped up or slowed by the keys, then a 64th less
+            ((SW += KTURN * SPIN, SW -= SW > 0 ? (SW + 63) >> 6 : -((63 - SW) >> 6),
+              SW > SPINMAX && (SW = SPINMAX), SW < -SPINMAX && (SW = -SPINMAX)))
+        else
+            ((SW = KTURN * SPINMAX))
+        fi
+        ((SAF = (SAF + SW) & 65535, SA = SAF >> 8, k = SA >> 2, FLAME = KTHRUST))
         ((KTHRUST)) && ((SVX += ACC * SIN[k] / 4096, SVY -= ACC * SIN[(k + 16) & 63] / 4096))
         ((SVX -= SVX / 64, SVY -= SVY / 64))
         ((d = (SVX < 0 ? -SVX : SVX) > (SVY < 0 ? -SVY : SVY) ? (SVX < 0 ? -SVX : SVX) + (SVY < 0 ? -SVY : SVY) * 3 / 8
@@ -343,7 +357,7 @@ step() { # a frame of the game
             done
             if ((US)); then apart $UX $UY $((WW / 2)) $((WH / 2)); ((DX * DX + DY * DY < 150 * 150)) && hit=1; fi
             if ((!hit || ++WAIT > 300)); then
-                ((SX = WW / 2, SY = WH / 2, SVX = 0, SVY = 0, SA = 0, ALIVE = 1, HYP = 0, COOL = 0))
+                ((SX = WW / 2, SY = WH / 2, SVX = 0, SVY = 0, SA = 0, SAF = 0, SW = 0, ALIVE = 1, HYP = 0, COOL = 0))
             fi
         fi
     fi
@@ -469,7 +483,7 @@ status() { # the top line (with ROCKS_STATS: the frame, the keys taken, the shot
     printf -v s 'SCORE %-7d SHIPS %-2d WAVE %-3d BEST %d' $SCORE $SHIPS $WAVE $BEST
     if ((STATS)); then
         ((KTURN < 0)) && k=L; ((KTURN > 0)) && k=R; ((KTHRUST)) && k+=T || k+=-
-        s+="  F$FRAMES $k fired $NFIRED jumped $NJUMPED"
+        s+="  F$FRAMES $k a$SA fired $NFIRED jumped $NJUMPED"
     fi
     ((COLS >= ${#s} + 48)) && s+="$(printf '%*s' $((COLS - ${#s} - 45)) '')$KEYHINT"
     [[ $s == "$STATUS" ]] && return
@@ -725,12 +739,12 @@ play() {
 # (no rocks, shots, sparks or saucer), "rock size x y vx vy", "ship x y angle", "saucer size x y vx vy",
 # "set name value", "f n keys" (n frames with keys: l r t (held), f h (pressed every frame)), "draw" (the
 # dots of the frame as cells: "D" and "cell value" pairs). After each frame: "F frame mode score ships wave
-# best | ship alive hyp x y angle vx vy | rocks n size x y ... | shots n x y ... | saucer size x y | its shots n".
-# Places in units, speeds in 1/256.
+# best | ship alive hyp x y angle vx vy spin | rocks n size x y ... | shots n x y ... | saucer size x y | its
+# shots n". Places in units, speeds in 1/256, the angle in 1/256 of a turn, the spin in 1/65536 a frame.
 test_state() {
     local s i
-    printf -v s 'F %d %d %d %d %d %d | ship %d %d %d %d %d %d %d | rocks %d' $FRAMES $MODE $SCORE $SHIPS $WAVE $BEST \
-        $ALIVE $HYP $((SX >> 8)) $((SY >> 8)) $SA $SVX $SVY $NROCKS
+    printf -v s 'F %d %d %d %d %d %d | ship %d %d %d %d %d %d %d %d | rocks %d' $FRAMES $MODE $SCORE $SHIPS $WAVE \
+        $BEST $ALIVE $HYP $((SX >> 8)) $((SY >> 8)) $SA $SVX $SVY $SW $NROCKS
     for i in ${!RS[@]}; do ((RS[i])) && s+=" ${RS[i]} $((RX[i] >> 8)) $((RY[i] >> 8))"; done
     local -i n=0
     for i in ${!BL[@]}; do ((BL[i])) && ((n++)); done
@@ -755,7 +769,8 @@ test_main() {
             clear) RX=() RY=() RVX=() RVY=() RS=() RK=() BL=() QL=() PL=(); US=0 NROCKS=0 ;;
             rock) for ((i = 0; ${RS[i]:-0}; i++)); do :; done
                   ((RS[i] = $2, RK[i] = 0, RX[i] = $3 * 256, RY[i] = $4 * 256, RVX[i] = $5, RVY[i] = $6, NROCKS++)) ;;
-            ship) ((SX = $2 * 256, SY = $3 * 256, SA = $4, SVX = 0, SVY = 0, ALIVE = 1, HYP = 0, COOL = 0)) ;;
+            ship) ((SX = $2 * 256, SY = $3 * 256, SA = $4, SAF = SA << 8, SW = 0, SVX = 0, SVY = 0, ALIVE = 1, HYP = 0,
+                    COOL = 0)) ;;
             saucer) ((US = $2, UX = $3 * 256, UY = $4 * 256, UVX = $5, UVY = $6, UFT = UFIRE[US], UTURN = 40)) ;;
             set) printf -v "$2" '%d' "$3" ;;
             f) n=$2 keys=${3:-}

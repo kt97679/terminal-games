@@ -38,6 +38,7 @@ game. Resizing the terminal resizes the field, with everything in it.
 | Option | |
 |---|---|
 | `-l` | the keys as a terminal sends them, each press held a moment (see below) |
+| `-m` | no angular momentum: the ship turns only while a turn key is held, at a steady rate |
 | `-s seed` | a number: the same rocks and saucers for the same keys at the same moments |
 | `-h` | the options and the keys |
 
@@ -65,8 +66,14 @@ as the key repeats, at most ten shots a second; hyperspace jumps once a press.
 The world is 768 units high and as wide as the terminal's shape makes it (1335 at 80×24); it wraps round at every
 edge, for everything in it. 30 frames a second.
 
-- The ship turns a full turn in 1.4 s. Thrust speeds it up along its heading, to at most 8 units a frame; without
-  thrust it slows down by a 64th every frame.
+- Turning has angular momentum: a turn key speeds the ship's spin up, to a turn in 1.4 s at most (reached in 0.6 s),
+  and the other one slows it down and then spins it the other way. Let go, and the ship spins on, slowing down by a
+  64th every frame as its speed does: from its fastest spin it goes on for about 1.4 turns, most of them in the next
+  five seconds; a key held for 0.15 s (a press, without the kitty protocol) leaves it spinning for about a third of
+  a turn. To stop sooner, turn the other way about as long. With `-m` the ship turns only while a turn key is held,
+  a turn in 1.4 s.
+- Thrust speeds the ship up along its heading, to at most 8 units a frame; without thrust it slows down by a 64th
+  every frame.
 - Shots: four in flight at most, 11 units a frame on top of the ship's speed, lasting 35 frames (1.2 s).
 - Rocks: large, medium and small (52, 26 and 13 units in radius), each drifting at its own speed, the smaller the
   faster. A shot breaks a large one into two medium (20 points), a medium one into
@@ -74,8 +81,8 @@ edge, for everything in it. 30 frames a second.
 - A rock that touches the ship destroys it, and breaks as if shot, for the points. A new ship comes in the middle,
   at rest, 2.5 s later, once nothing is within 150 units of the middle (or 10 s after that, whatever is there).
 - Three ships to begin with, and one more every 10000 points.
-- Hyperspace: the ship is gone for 0.8 s, safe from everything, and comes back at rest at a random place - which can
-  be next to a rock.
+- Hyperspace: the ship is gone for 0.8 s, safe from everything, and comes back at rest, not spinning, at a random
+  place - which can be next to a rock.
 - A wave of rocks comes at the edges, away from the ship: 4 large ones in the first, 2 more in each next, up to 11.
   Three seconds after the last rock is gone comes the next wave.
 - Saucers: the first 20 s into a game, the next 13 to 30 s after one is gone, a little sooner each wave (never in

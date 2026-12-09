@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Kirill Timofeev
-"""playtest.py - rocks.sh as players meet it, in a pseudo-terminal: -h and wrong options, a terminal too small,
-the rocks drifting before a game with the keys over them, Space to start, the pace (30 frames a second), the keys
-as a terminal sends them (each held a moment) and by the kitty keyboard protocol (held from press to release; the
-protocol asked for, set and given back), the arrows both ways, fire and hyperspace, P to stop and go on, a game's
-end (the score, the best kept in ~/.rocks, Space again), the terminal resized, Esc, Ctrl-C, Ctrl-Z and fg, the
-terminal as it was; and, without a terminal's timing, the screen against the dots of the frames.
+"""playtest.py - rocks.sh as players meet it, in a pseudo-terminal: -h and wrong options, a terminal too small, the
+rocks drifting before a game with the keys over them, Space to start, the pace (30 frames a second), the keys as a
+terminal sends them (each held a moment) and by the kitty keyboard protocol (held from press to release; the
+protocol asked for, set and given back), the arrows both ways, the spin going on (and not with -m), fire and
+hyperspace, P to stop and go on, a game's end (the score, the best kept in ~/.rocks, Space again), the terminal
+resized, Esc, Ctrl-C, Ctrl-Z and fg, the terminal as it was; and, without a terminal's timing, the screen against
+the dots of the frames.
 
 usage: playtest.py      (needs pyte)
 
-With ROCKS_STATS=1 the top line shows the frame, the turn and thrust taken (L R T), the shots fired and the jumps.
+With ROCKS_STATS=1 the top line shows the frame, the turn and thrust taken (L R T), the ship's heading (in 1/256 of
+a turn), the shots fired and the jumps.
 """
 import fcntl
 import os
@@ -57,13 +59,13 @@ def check(name, ok, info=''):
 
 def stat(t):
     """the top line's numbers: score, ships, wave, best, frame, keys, fired, jumped"""
-    m = re.search(r'SCORE (\d+) +SHIPS (\d+) +WAVE (\d+) +BEST (\d+)  F(\d+) (\S\S) fired (\d+) jumped (\d+)',
+    m = re.search(r'SCORE (\d+) +SHIPS (\d+) +WAVE (\d+) +BEST (\d+)  F(\d+) (\S\S) a(\d+) fired (\d+) jumped (\d+)',
                   t.lines()[0])
     if not m:
         return None
     g = m.groups()
     return dict(score=int(g[0]), ships=int(g[1]), wave=int(g[2]), best=int(g[3]), frame=int(g[4]), keys=g[5],
-                fired=int(g[6]), jumped=int(g[7]))
+                angle=int(g[6]), fired=int(g[7]), jumped=int(g[8]))
 
 
 def keys(t):
@@ -114,7 +116,8 @@ def best_file(text=None):
 
 # 1. -h, wrong options, a small terminal
 p = subprocess.run(['bash', SH, '-h'], capture_output=True, text=True)
-check('-h prints the options and the keys', p.returncode == 0 and '-s seed' in p.stdout and 'Esc' in p.stdout)
+check('-h prints the options and the keys', p.returncode == 0 and '-s seed' in p.stdout and
+      'no angular momentum' in p.stdout and 'Esc' in p.stdout)
 for bad in (['-s', 'x'], ['-s', '1234567890'], ['-z'], ['-s']):
     p = subprocess.run(['bash', SH] + bad, capture_output=True, text=True)
     check('%s is refused' % ' '.join(bad), 'usage' in p.stdout)
@@ -223,6 +226,9 @@ b = keys(t)
 send(t, '\x1b[100;1:3u', 0.3)
 check('d pressed: a right turn held, through its repeats, until released', a == 'R-' and b == 'R-' and
       keys(t) == '--', '%s %s %s' % (a, b, keys(t)))
+a = stat(t)['angle']
+run(t, 0.3)
+check('d let go: the ship spins on (angular momentum)', stat(t)['angle'] != a, (a, stat(t)['angle']))
 send(t, '\x1b[97u', 0.2)
 send(t, '\x1b[100u', 0.3)
 a = keys(t)
@@ -288,10 +294,15 @@ check('Ctrl-C (sent by the protocol as a key: the game takes it): the end, the p
       ok and same and t.raw.rfind(b'\x1b[<u') > t.raw.rfind(b'\x1b[>11u'))
 done(t)
 
-# 7. resized: the field the whole terminal again, places kept; a larger terminal: the keys on the top line
-t = Terminal(['bash', SH, '-l', '-s', '7'], tag='rk-big', env=ENV)
+# 7. -m; resized: the field the whole terminal again, places kept; a larger terminal: the keys on the top line
+t = Terminal(['bash', SH, '-l', '-m', '-s', '7'], tag='rk-big', env=ENV)
 run(t, 1.0)
 send(t, ' ', 0.5)
+send(t, 'd', 0.4)
+a = stat(t)['angle']
+run(t, 0.4)
+check('-m: d turns the ship while it is held, then it stops turning', a > 0 and stat(t)['angle'] == a,
+      (a, stat(t)['angle']))
 fcntl.ioctl(t.fd, termios.TIOCSWINSZ, struct.pack('HHHH', 50, 160, 0, 0))
 t.screen.resize(50, 160)
 run(t, 1.5)

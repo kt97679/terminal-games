@@ -2,15 +2,17 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Kirill Timofeev
 """logic.py - the rules of rocks.sh, each in a scene set up for it (ROCKS_TEST=1: rocks, the ship and a saucer
-placed, keys given frame by frame; see the top of test_main in rocks.sh): a shot breaks a large rock into two
-medium (20 points), a medium into two small (50), a small to dust (100); four shots in flight at most, one every
-third frame at most, each lasting 35 frames; space wraps round; the ship turns 6/256 a frame, thrusts, drifts slower and
-no faster than its top speed; a rock hitting the ship destroys it and scores; a new ship comes in the middle 75
-frames later, if nothing is near there; the last ship lost, the game is over and the best score kept; a ship
-more at 10000; a cleared field brings the next wave, 2 + 2 x wave rocks, up to 11; hyperspace: gone 24 frames,
-then somewhere, at rest, nothing hitting it meanwhile; saucers: when they come, large and small by the score,
-200 and 1000 points, they leave at the far edge, their shots destroy the ship and break rocks (no points), a
-saucer and a rock destroy each other, the small one aims at the ship.
+placed, keys given frame by frame; see the top of test_main in rocks.sh): a shot breaks a large rock into two medium
+(20 points), a medium into two small (50), a small to dust (100); four shots in flight at most, one every third
+frame at most, each lasting 35 frames; space wraps round; a turn key speeds the ship's spin up (96/65536 of a turn a
+frame, to at most 6/256 a frame) and the other one slows it, and it spins on, slowing a 64th a frame, until it
+stops; with -m (MOMENTUM 0) it turns 6/256 a frame while the key is held, and no more; the ship thrusts, drifts
+slower and no faster than its top speed; a rock hitting the ship destroys it and scores; a new ship comes in the
+middle 75 frames later, if nothing is near there; the last ship lost, the game is over and the best score kept; a
+ship more at 10000; a cleared field brings the next wave, 2 + 2 x wave rocks, up to 11; hyperspace: gone 24 frames,
+then somewhere, at rest, nothing hitting it meanwhile; saucers: when they come, large and small by the score, 200
+and 1000 points, they leave at the far edge, their shots destroy the ship and break rocks (no points), a saucer and
+a rock destroy each other, the small one aims at the ship.
 
     python3 rocks/tools/logic.py
 """
@@ -36,7 +38,7 @@ class F:
         parts = [p.split() for p in line.split('|')]
         (self.frame, self.mode, self.score, self.ships, self.wave, self.best) = map(int, parts[0][1:7])
         s = list(map(int, parts[1][1:]))
-        self.alive, self.hyp, self.x, self.y, self.a, self.vx, self.vy = s
+        self.alive, self.hyp, self.x, self.y, self.a, self.vx, self.vy, self.w = s
         r = list(map(int, parts[2][1:]))
         self.nrocks = r[0]
         self.rocks = [tuple(r[k:k + 3]) for k in range(1, len(r), 3)]
@@ -83,9 +85,28 @@ check('space wraps round: the shot leaves at the right, comes in at the left', m
       min(wrapped) < 15, '%d ... %d' % (max(wrapped), min(wrapped)))
 
 # the ship
-fs = play('new', 'clear', 'rock 3 100 100 0 0', 'ship 667 384 0', 'f 10 r', 'f 10 l', 'f 1 l')
-check('it turns 6/256 a frame, both ways', fs[9].a == 60 and fs[19].a == 0 and fs[20].a == 250,
-      (fs[9].a, fs[19].a, fs[20].a))
+fs = play('new', 'clear', 'rock 3 100 100 0 0', 'ship 667 384 0', 'f 30 r', 'f 400')
+w = [f.w for f in fs]
+check('a turn key held: the spin faster each frame, 96 more and a 64th less, to 6/256 of a turn a frame',
+      w[0] == 94 and all(w[k + 1] > w[k] for k in range(17)) and set(w[18:30]) == {1536}, w[:20])
+turned = 0
+ok = True
+for f in fs:
+    turned += f.w
+    ok = ok and f.a == (turned >> 8) & 255
+check('... the ship turning by its spin each frame', ok and fs[29].a != fs[0].a)
+check('let go: it spins on, a 64th slower each frame', w[30] == 1512 and all(w[k + 1] < w[k] for k in range(30, 200))
+      and 500 < w[94] < 600 and fs[31].a != fs[30].a, (w[30], w[94]))
+check('... until it stops, from its top spin 1.4 turns on', w[-1] == 0 and fs[-1].a == fs[-2].a and
+      1.3 < (sum(w[30:]) / 65536) < 1.45, sum(w[30:]) / 65536)
+fs2 = play('new', 'clear', 'rock 3 100 100 0 0', 'ship 667 384 0', 'f 30 r', 'f 10 l', 'f 30 l')
+check('the other key slows it faster, then spins it the other way', fs2[39].w < w[39] - 800 and
+      fs2[39].w > 0 and fs2[-1].w < 0, (w[39], fs2[39].w, fs2[-1].w))
+fs = play('new', 'clear', 'rock 3 100 100 0 0', 'ship 667 384 0', 'set MOMENTUM 0', 'f 10 r', 'f 10 l', 'f 1 l',
+          'f 5')
+check('-m: it turns 6/256 a frame while a key is held, both ways', fs[9].a == 60 and fs[19].a == 0 and
+      fs[20].a == 250, (fs[9].a, fs[19].a, fs[20].a))
+check('... and not at all when let go', all(f.a == 250 and f.w == 0 for f in fs[21:]))
 fs = play('new', 'clear', 'rock 3 100 100 0 0', 'ship 667 384 64', 'f 200 t', 'f 60')
 vmax = max(f.vx for f in fs)
 check('thrust: faster each frame, no faster than 8 units a frame', fs[1].vx > fs[0].vx > 0 and 1900 <= vmax <= 2048,
@@ -100,10 +121,10 @@ fs = play('new', 'clear', 'rock 3 100 100 0 0', 'set SCORE 9990', 'rock 1 667 33
 crash = play('new', 'clear', 'ship 667 384 0', 'rock 2 667 360 0 0', 'set SCORE 9990', 'f 1')[0]
 check('a ship more at 10000, the points of a crash counting too', fs[-1].ships == 4 and fs[-1].score == 10090 and
       crash.ships == 3 and crash.score == 10040, (fs[-1].ships, crash.ships))
-fs = play('new', 'clear', 'ship 667 384 0', 'rock 1 667 370 0 0', 'rock 3 100 100 0 0', 'f 100')
+fs = play('new', 'clear', 'ship 667 384 0', 'set SW 900', 'rock 1 667 370 0 0', 'rock 3 100 100 0 0', 'f 100')
 back = next((k for k, f in enumerate(fs) if k and f.alive), None)
-check('a new ship in the middle, 75 frames later', fs[0].alive == 0 and back == 76 and
-      (fs[back].x, fs[back].y, fs[back].a) == (667, 384, 0), back)
+check('a new ship in the middle, 75 frames later, pointing up, not spinning', fs[0].alive == 0 and back == 76 and
+      (fs[back].x, fs[back].y, fs[back].a, fs[back].w) == (667, 384, 0, 0), back)
 fs = play('new', 'clear', 'ship 667 384 0', 'rock 1 667 370 0 0', 'rock 3 667 520 0 0', 'f 300', 'clear',
           'rock 3 100 100 0 0', 'f 5')
 back = next((k for k, f in enumerate(fs) if k and f.alive), None)
@@ -133,11 +154,12 @@ check('... coming in at the edges, away from the ship, wherever it is', near > 3
       all(min(r[1], 1335 - r[1], r[2], 768 - r[2]) < 10 for r in fs[-1].rocks), (int(near), int(near2)))
 
 # hyperspace
-fs = play('new', 'clear', 'rock 3 100 100 0 0', 'ship 667 384 64', 'f 20 t', 'f 1 h', 'rock 3 667 384 0 0', 'f 30')
+fs = play('new', 'clear', 'rock 3 100 100 0 0', 'ship 667 384 64', 'f 20 tr', 'f 1 h', 'rock 3 667 384 0 0', 'f 30')
 gone = [k for k, f in enumerate(fs) if f.hyp]
 back = fs[gone[-1] + 1]
 check('hyperspace: gone 24 frames, nothing hitting it there', len(gone) == 24 and fs[gone[-1]].ships == 3)
-check('... then somewhere else, at rest', back.alive and not back.hyp and (back.vx, back.vy) == (0, 0) and
+check('... then somewhere else, at rest, not spinning', back.alive and not back.hyp and
+      (back.vx, back.vy, back.w) == (0, 0, 0) and fs[gone[0]].w > 0 and
       (back.x, back.y) != (fs[gone[0]].x, fs[gone[0]].y), (back.x, back.y))
 
 # saucers
