@@ -9,7 +9,11 @@
 # a VT52. Its source is lost; this version is its machine code read back routine by routine (tet85/tools/
 # README.md), the routines named by their addresses. The game has no clock: it measures the terminal line at
 # the start, and a piece falls a row each so many character-times after the line has sent the screen's last
-# change - so the screen goes out here through a 4800-baud line too, and the speed is the original's.
+# change - so the screen's time on a 4800-baud line is counted here too, and the speed is the original's. With
+# -o the screen goes out as the original's did: at the line's pace, the cursor seen, the program held up by
+# the line, the keys taken at its two looks a row. By default it is smoothed: each change drawn at once (only
+# what differs), the cursor hidden but where you type, the keys taken as they are typed, and in a game only the
+# fall's own line time waited for - its rows evenly spaced, at the original's pace.
 #
 # A piece falls in a glass ten cells wide and twenty deep; a full row goes, the rows over it come down. A piece
 # costs a point for every row it falls by itself and brings 25 + 3 x the level where it lands; looking ahead at
@@ -25,7 +29,9 @@ set -u
 export LC_ALL=C
 
 usage() {
-    echo "usage: $0 [-b baud] [-h]"
+    echo "usage: $0 [-o] [-b baud] [-h]"
+    echo "  -o        the original's way: the screen at the line's pace, the cursor seen, the keys taken twice"
+    echo "            a row (by default: each change drawn at once, smoothly, the keys taken as typed)"
     echo "  -b baud   the terminal line's speed: 4800 (the default, the DVK's), 9600, ...; 0 - no limit (the"
     echo "            game's pace then the 4800-baud line's)"
     echo "keys: 7 / left - left, 9 / right - right, 8 / up - turn, 5 / space / down - drop, 4 - faster,"
@@ -33,9 +39,10 @@ usage() {
     exit 0
 }
 
-declare -i BAUD=4800
-while getopts ":b:h" opt; do
+declare -i BAUD=4800 ORIG=0
+while getopts ":ob:h" opt; do
     case $opt in
+        o) ORIG=1 ;;
         b) [[ $OPTARG =~ ^[0-9]{1,6}$ ]] || usage; BAUD=10#$OPTARG ;;
         *) usage ;;
     esac
@@ -114,7 +121,9 @@ new_piece() { # 5366: the next piece at the top; 1 if it does not fit
     ((ok))
 }
 
-fall() { # 6016
+fall() { # 6016 (smoothed, its line's time is counted, the rest of a game's is not: COUNT)
+    local -i count=COUNT
+    COUNT=1
     erase_piece
     if fits $X $((Y + 1)); then
         local i; for i in 0 1 2 3; do ((DR[i]++)); done
@@ -124,6 +133,7 @@ fall() { # 6016
         LANDED=1
     fi
     draw_piece
+    COUNT=count
     ((SCORE = (SCORE - 1) & 0xffff))
 }
 
@@ -379,6 +389,7 @@ game() { # 13754
     while :; do
         level
         init
+        ((COUNT = !SMOOTH))
         cls
         frame
         status
@@ -396,6 +407,7 @@ game() { # 13754
             full_lines
             status
         done
+        COUNT=1
         out $'\a'
         while poll; do :; done
         hall
@@ -414,6 +426,12 @@ delay() { # 20302: till the line takes the last character (RT-11's ring empty), 
     [[ $TEST == 1 ]] && return 0
     local -i e=PT
     ((LF - CT > e && (e = LF - CT), PT = e + N * DT))
+    ((SMOOTH)) || return 0
+    while key_by $PT; do                           # smoothed: a key typed meanwhile is taken at once, a look of
+        LOOKNOW=1; keys; LOOKNOW=0                 # its own (the original looks twice a row, after the wait);
+        if ((LANDED)); then now_us; PT=NOW; break; fi              # a drop ends the wait
+    done
+    return 0
 }
 
 out() {
@@ -423,6 +441,15 @@ out() {
         return
     fi
     vt52 "$1"
+    if ((SMOOTH)); then                            # smoothed: into the shadow screen, drawn at the next wait
+        [[ $1 == *$'\a'* ]] && BELLS+=$'\a'        # (render); the line's time counted as the original's for
+        DIRTY=1                                    # the title, the questions and the rows of the fall only
+        ((!COUNT || CT == 0)) && return 0
+        now_us
+        ((PT < NOW - 200000 && (PT = NOW - 200000), t = LF > PT ? LF : PT,
+          LF = t + ${#1} * CT, LF - 64 * CT > PT && (PT = LF - 64 * CT)))
+        return 0
+    fi
     if ((CT == 0)); then
         printf '%s' "${U_TEXT[@]}"
         return 0
@@ -439,11 +466,13 @@ out() {
 
 declare -a Q_TEXT=() U_TEXT=() SCRIPT=()
 declare -ia Q_DUE=() U_LEN=() T_KEY=()
-declare -i QH=0 QT=0 SP=0 LOOKS=0 STOP_AT=-1
+declare -i QH=0 QT=0 SP=0 LOOKS=0 STOP_AT=-1 SMOOTH=0 COUNT=1 LOOKNOW=0 DIRTY=0 CURSOR=0
 HOF_LINE=''
+BELLS=''
 
 flush_line() { # what the line has sent by now (NOW is now after it)
     local s=''
+    if ((SMOOTH)); then render; now_us; return 0; fi
     now_us
     while ((QH < QT && Q_DUE[QH] <= NOW)); do s+=${Q_TEXT[QH++]}; done
     [[ -n $s ]] && printf '%s' "$s"
@@ -463,10 +492,53 @@ line_wait() { # line_wait TIME: the program waits till then (microseconds), the 
 }
 
 line_drop() { # Ctrl-Z, the end: what the line has not sent yet goes at once
+    ((SMOOTH)) && { render; return 0; }
     flush_line
     ((QH < QT)) && printf '%s' "${Q_TEXT[@]:QH}"
     Q_TEXT=() Q_DUE=() QH=0 QT=0
     return 0
+}
+
+# Smoothed: what the program wrote is drawn at the next wait, only where the shadow screen differs from what the
+# terminal shows (SHOWN), the old and the new place of a piece at once; the cursor only where you type.
+declare -a SHOWN=()
+render() {
+    local s='' a b
+    local -i r i j
+    ((DIRTY)) || return 0
+    DIRTY=0
+    for ((r = 0; r < 24; r++)); do
+        a=${SCREEN[r]} b=${SHOWN[r]-}
+        [[ $a == "$b" ]] && continue
+        for ((i = 0; i < 80; i++)); do [[ ${a:i:1} == "${b:i:1}" ]] || break; done
+        for ((j = 79; j > i; j--)); do [[ ${a:j:1} == "${b:j:1}" ]] || break; done
+        koi "${a:i:j-i+1}"
+        s+=$'\e['"$((r + 1));$((i + 1))H$KT"
+        SHOWN[r]=$a
+    done
+    ((CURSOR)) && s+=$'\e['"$((CR + 1));$((CC + 1))H"
+    s+=$BELLS BELLS=''
+    [[ -n $s ]] && printf '%s' "$s"
+    return 0
+}
+
+cursor() { # cursor 1|0: smoothed, today's cursor seen where the program waits for typing, else hidden
+    ((SMOOTH)) || return 0
+    CURSOR=$1
+    if ((CURSOR)); then DIRTY=1; render; printf '\e[?25h'; else printf '\e[?25l'; fi
+}
+
+key_by() { # key_by TIME: smoothed, a wait till then (microseconds) drawing the screen; 0 as soon as a key typed
+    local -i d # is in the ring
+    while :; do
+        feed
+        [[ -n $RING ]] && ((SPECIAL || RLINES)) && return 0
+        render
+        now_us
+        ((NOW >= $1)) && return 1
+        ((d = $1 - NOW, d > 3000 && (d = 3000)))
+        snore_us $((d < 500 ? 500 : d))
+    done
 }
 
 # ---------------------------------------------------------------------------------------------------------
@@ -516,7 +588,13 @@ poll() { # .TTYIN that does not wait: KEY, 1 if nothing
         take
         return
     fi
-    line_wait $PT
+    if ((SMOOTH)); then                            # smoothed: a key typed ends a wait for the line (the
+        if ((!LOOKNOW)) && key_by $PT; then        # screen is drawn already): the title goes at once
+            now_us; ((PT > NOW && (PT = NOW, LF > NOW && (LF = NOW))))
+        fi
+    else
+        line_wait $PT
+    fi
     feed
     take
 }
@@ -526,6 +604,7 @@ getkey() { # 14412: a look till a key, the looks counted into SEED (one a 114 in
     if [[ $TEST == 1 ]]; then
         until poll; do ((n++)); done
     else
+        cursor 1
         line_wait $PT
         t0=PT
         feed
@@ -536,6 +615,7 @@ getkey() { # 14412: a look till a key, the looks counted into SEED (one a 114 in
         done
         now_us
         ((n = (NOW - t0) / 228 + 1, PT = NOW))
+        cursor 0
     fi
     ((SEED = n & 0xffff))
     local k=$KEY
@@ -564,11 +644,13 @@ ttyin() { # the runtime's .TTYIN, that waits: KEY
 readline() { # the runtime's read of a line (23512): LINE - up to the CR; its LF read too
     SPECIAL=0
     LINE=''
+    [[ $TEST == 1 ]] || cursor 1
     while :; do
         ttyin
         [[ $KEY == $'\n' ]] && break
         [[ $KEY == $'\r' ]] || LINE+=$KEY
     done
+    [[ $TEST == 1 ]] || cursor 0
     LINE=${LINE%%$'\r'*}
 }
 LINE=''
@@ -720,6 +802,7 @@ redraw() {
     local s=$'\e[H\e[2J'
     for ((r = 0; r < 24; r++)); do koi "${SCREEN[r]%"${SCREEN[r]##*[! ]}"}"; s+=$'\e['"$((r + 1));1H$KT"; done
     printf '%s\e[%d;%dH' "$s" $((CR + 1)) $((CC + 1))
+    SHOWN=("${SCREEN[@]}") DIRTY=0
 }
 
 snore_us() { # sleeps $1 microseconds
@@ -738,7 +821,7 @@ snore_us() { # sleeps $1 microseconds
 
 on_suspend() {
     line_drop
-    printf '\e[?7h\e[24;1H\r\n'
+    printf '\e[?25h\e[?7h\e[24;1H\r\n'
     stty $stty_g
     trap - TSTP
     kill -TSTP $$
@@ -748,6 +831,7 @@ on_resume() { # (IFS may be read's empty one: a trap runs inside it; no read or 
     local IFS=$' \t\n'
     stty -echo -icanon -iexten
     printf '\e[?7l'
+    ((SMOOTH && !CURSOR)) && printf '\e[?25l'
     Q_TEXT=() Q_DUE=() QH=0 QT=0                   # the screen as it is to be, at once
     now_us; LF=NOW PT=NOW
     redraw
@@ -756,7 +840,7 @@ on_resume() { # (IFS may be read's empty one: a trap runs inside it; no read or 
 
 at_exit() {
     line_drop
-    printf '\e[0m\e[?7h\e[24;1H\r\n'
+    printf '\e[0m\e[?25h\e[?7h\e[24;1H\r\n'
     stty $stty_g 2>/dev/null
 }
 
@@ -782,6 +866,7 @@ main() {
         { echo "Terminal should be at least 80x24, current size is ${cols}x${rows}"; exit 1; }
     [[ -n ${EPOCHREALTIME:-} ]] || { echo "bash 5 or newer is needed (EPOCHREALTIME)"; exit 1; }
     ((BAUD)) && CT=10000000/BAUD DT=CT
+    ((ORIG)) || SMOOTH=1
     clear_shadow
     stty_g=$(stty -g)
     trap at_exit EXIT
@@ -790,6 +875,7 @@ main() {
     trap on_resume CONT
     stty -echo -icanon -iexten
     printf '\e[?7l'                                # no wrapping at the last column, as on the VT52
+    ((SMOOTH)) && { printf '\e[?25l\e[H\e[2J'; SHOWN=("${SCREEN[@]}"); }
     now_us; PT=NOW
     game
 }

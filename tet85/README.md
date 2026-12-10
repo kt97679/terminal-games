@@ -40,6 +40,7 @@ It needs bash 5 or newer (for its clock) and a UTF-8 terminal of at least 80×24
 
 | Option | |
 |---|---|
+| `-o` | the original's way: the screen drawn at the line's pace, the cursor seen, the keys taken twice a row (see below) |
 | `-b baud` | the terminal line's speed: 4800 (the default, as the DVK's 15IE-00-013 had it), 9600, ...; 0 - no limit (the game then keeps the pace it has at 4800, without the line's part) |
 | `-h` | the options and the keys |
 
@@ -78,8 +79,8 @@ start it counts how many times a loop of its own runs while the terminal line se
 piece's fall by that: when the line has sent the last change of the screen, 275 - 30 × the level character-times
 more. A row of the fall is also 60 characters of the screen (the piece erased and drawn again: 30 each), so at 4800
 baud a row takes 0.70 s at level 0 and 0.135 s at level 9; at 9600 baud the game is twice as fast, as the original
-was on a faster line. tet85.sh sends the screen at the line's pace and holds the game up as RT-11's 64-character
-output ring did; the title's letters change at its pace too (760 characters a letter: 1.6 s).
+was on a faster line. With `-o` tet85.sh sends the screen at the line's pace and holds the game up as RT-11's
+64-character output ring did; the title's letters change at its pace too (760 characters a letter: 1.6 s).
 
 Some of the original's ways, kept:
 
@@ -103,7 +104,21 @@ Some of the original's ways, kept:
   below every higher score and above an equal one; a name that starts with a space is not put in; the name is cut at
   16 characters.
 
-Not as the original: the arrows; the table's file; its Russian line (KOI-7 after SO) shown in UTF-8.
+All that is the game with `-o`, and its look too: at 4800 baud the screen is drawn as the line sent it, a few
+characters at a time - a piece's move is its old place erased and the new one drawn, 30 characters each, so for a
+moment it is half there - and the cursor, which the VT52 could not hide, goes from one thing to the next. The keys
+wait for the program's two looks a row: at level 0, 0.7 s.
+
+By default the same game is smoothed. What the program writes goes to a copy of the VT52's screen and is drawn at
+once where the copy differs from today's terminal - a move, the old place and the new, in one piece. The cursor is
+hidden, and seen only where you type: the level, the name, the question. A key is taken as it is typed, a look of its
+own between the program's two (a drop ends the wait for the fall at once), and its move is drawn at once. In a game
+only the fall's own time on the line is waited for, so the rows go at the original's pace, evenly: neither the keys'
+moves nor a new piece, the status or the rows coming down after a full line hold the fall up, as the line did. The
+title's letters change all at once, at the line's pace, and a key ends the title at once. `-b` sets the pace as with
+`-o`.
+
+Not as the original (with `-o` too): the arrows; the table's file; its Russian line (KOI-7 after SO) shown in UTF-8.
 
 ## How it was checked
 
