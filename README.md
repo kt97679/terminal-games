@@ -25,6 +25,7 @@ modern terminal: each is one bash script, as close to the original as could be m
 | [2048](2048/) | not a port: the puzzle of Gabriele Cirulli, 2014, written in bash with its rules |
 | [Snake](snake/) | not a port: a game in C and curses, 2013 |
 | [Rocks](rocks/) | not a port: a game in the manner of Atari's arcade Asteroids, 1979, drawn in braille dots |
+| [Corral](corral/) | not a port: a game in the manner of Taito's arcade Qix, 1981, drawn in braille dots |
 
 ## Running
 
