@@ -28,6 +28,7 @@ playable again in a modern terminal: each is one bash script, as close to the or
 | [Rocks](rocks/) | not a port: a game in the manner of Atari's arcade Asteroids, 1979, drawn in braille dots |
 | [Corral](corral/) | not a port: a game in the manner of Taito's arcade Qix, 1981, drawn in braille dots |
 | [Lander](lander/) | not a port: a game in the manner of Atari's arcade Lunar Lander, 1979, drawn in braille dots |
+| [Salvo](salvo/) | not a port: an artillery duel, against the computer or two players, drawn in braille dots |
 
 ## Running
 
