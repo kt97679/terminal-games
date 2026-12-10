@@ -46,38 +46,33 @@ the middle. Resizing the terminal draws it again.
 
 | Option | |
 |---|---|
-| `-l` | the keys as a terminal sends them (see below) |
 | `-s seed` | a number: the same tangles and sparks for the same keys at the same moments |
 | `-h` | the options and the keys |
 
 ## Keys
 
+As in [Xonix](../xonix/): a direction key sends the marker that way, and it goes on by itself - along an edge, or,
+sent off the edge into the open field, drawing a line - until Space stops it or it can go no further (at a corner,
+or where its line would touch itself). One press is enough, and nothing needs holding, in any terminal.
+
 | Key | |
 |---|---|
-| arrows, or `W` `A` `S` `D` | move |
-| Space | draw fast |
-| `Z` (or `X`) | draw slow |
-| `P` | stop; `P` again goes on |
+| arrows, `W` `A` `S` `D` or `H` `J` `K` `L` | go up, left, down, right |
+| Space | stop |
+| `Z` (or `X`) | slow lines on or off (`SLOW` on the top line): half the speed, twice the points |
+| `P` | pause; `P` again goes on |
 | Space or Enter | a game, before the first one and after one ends |
 | Esc, Ctrl-C | the end |
 | Ctrl-Z | suspend; `fg` brings the game back |
-
-Where the terminal has the kitty keyboard protocol (kitty, WezTerm, foot, Ghostty and others) the game asks for it,
-and plays as the arcade game did: the marker moves while a direction key is held (the last pressed of those held),
-and draws while a draw key is held with it. Elsewhere, and with `-l`, a terminal cannot say that two keys are held
-at once, so: on an edge a direction key moves the marker for 4 frames, its auto-repeat keeping it going (a gap
-after the first press, as long as the terminal's repeat delay); a draw key readies a line (`DRAW` on the top line,
-`DRAW SLOW` for Z); and once off the edge the marker goes on by itself the way it was last sent, turning with the
-direction keys, until its line reaches an edge. Space or Z pressed while drawing changes the speed.
 
 ## The rules
 
 The field is 160 dots wide and 92 high, its rim an edge; 14220 dots open. 30 frames a second.
 
-- The marker moves 1.25 dots a frame along the edges - the lines that border the open field. It leaves them only
-  with a draw key held, drawing a line behind it: fast, at the same speed, or slow, at half of it. The line may
-  not cross or touch itself; while drawing, the marker cannot turn back along it, and without the draw key it
-  stands still.
+- The marker moves 1.25 dots a frame along the edges - the lines that border the open field. Sent off them, it
+  draws a line behind it: fast, at the same speed, or slow (with slow lines on), at half of it; switched on or off
+  while drawing, the line goes on at the other speed, and is slow only if all of it was. The line may not cross or
+  touch itself, nor the marker turn back along it.
 - When the line reaches an edge again, it becomes one, and of the two parts of the field it divides, the one
   without the tangle is claimed: a point a dot (the line's dots too) drawn fast, two drawn slow; blue or red on the
   screen. Edges inside the claimed part are edges no more.

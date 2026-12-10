@@ -3,17 +3,17 @@
 # Copyright (c) 2026 Kirill Timofeev
 """playtest.py - corral.sh as players meet it, in a pseudo-terminal: -h and wrong options, a terminal too small, the
 field before a game with the title and the keys over it, the tangle moving, the pace (30 frames a second), Space to
-start, the keys as a terminal sends them (a direction moving the marker 4 frames along an edge, a draw key readying
-a line, the marker going on by itself off the edges, a claim) and by the kitty keyboard protocol (held from press to
-release; the protocol asked for, set and given back; a claim drawn fast and one slow, coloured), P to stop and go
-on, a game's end (the score, the best kept in ~/.corral, Space again), the terminal resized (each dot drawn as four
-on a large one), Esc, Ctrl-C, Ctrl-Z and fg, the terminal as it was; and, without a terminal's timing, the screen
-against the frames: every cell's character and colours.
+start, the keys (a direction sending the marker that way and on, Space stopping it, the arrows both ways, with Shift,
+H J K L; off the edge a line drawn by itself, turned, claiming a corner in blue; Z for slow lines, a slow claim in
+red worth twice as much; Z held switching once), P to pause and go on, a game's end (the score, the best kept in
+~/.corral, Space again), the terminal resized (each dot drawn as four on a large one), Esc, Ctrl-C, Ctrl-Z and fg,
+the terminal as it was; and, without a terminal's timing, the screen against the frames: every cell's character and
+colours.
 
 usage: playtest.py      (needs pyte)
 
-With CORRAL_STATS=1 the top line shows the frame, the direction and draw key taken (d1 up 2 right 3 down 4 left; k1
-fast, 2 slow), the line's length, the fuse, the marker's place.
+With CORRAL_STATS=1 the top line shows the frame, the direction taken (d1 up, 2 right, 3 down, 4 left, 0 none), the
+lines' speed (k1 fast, 2 slow), the line's length, the fuse, the marker's place.
 """
 import fcntl
 import os
@@ -60,13 +60,13 @@ def check(name, ok, info=''):
 
 def stat(t):
     """the top line's numbers"""
-    m = re.search(r'SCORE (\d+) +LIVES (\d+) +LEVEL (\d+) +(\d+)% of 75%  BEST (\d+)(  DRAW( SLOW)?)?  F(\d+) d(\d) '
+    m = re.search(r'SCORE (\d+) +LIVES (\d+) +LEVEL (\d+) +(\d+)% of 75%  BEST (\d+)(  SLOW)?()  F(\d+) d(\d) '
                   r'k(\d) n(\d+) f(-?\d+) x(\d+) y(\d+)', t.lines()[0])
     if not m:
         return None
     g = m.groups()
     return dict(score=int(g[0]), lives=int(g[1]), level=int(g[2]), pct=int(g[3]), best=int(g[4]),
-                ready={None: 0, '  DRAW': 1, '  DRAW SLOW': 2}[g[5]], frame=int(g[7]), d=int(g[8]), k=int(g[9]),
+                slow=g[5] is not None, frame=int(g[7]), d=int(g[8]), k=int(g[9]),
                 n=int(g[10]), fuse=int(g[11]), x=int(g[12]), y=int(g[13]))
 
 
@@ -110,14 +110,6 @@ def done(t):
     t.cleanup()
 
 
-def kitty(t):
-    """answer the probe as a terminal with the kitty keyboard protocol does"""
-    end = time.time() + 3
-    while time.time() < end and b'\x1b[?u' not in t.raw:
-        t.pump(0.02)
-    os.write(t.fd, b'\x1b[?0u\x1b[?62;22c')
-
-
 def best_file(text=None):
     p = os.path.join(HOME, '.corral')
     if text is None:
@@ -127,8 +119,9 @@ def best_file(text=None):
 
 # 1. -h, wrong options, a small terminal
 p = subprocess.run(['bash', SH, '-h'], capture_output=True, text=True)
-check('-h prints the options and the keys', p.returncode == 0 and '-s seed' in p.stdout and 'Z draws slow' in p.stdout)
-for bad in (['-s', 'x'], ['-s', '1234567890'], ['-z'], ['-s']):
+check('-h prints the options and the keys', p.returncode == 0 and '-s seed' in p.stdout and
+      'Z switches slow lines' in p.stdout)
+for bad in (['-s', 'x'], ['-s', '1234567890'], ['-z'], ['-s'], ['-l']):
     p = subprocess.run(['bash', SH] + bad, capture_output=True, text=True)
     check('%s is refused' % ' '.join(bad), 'usage' in p.stdout)
 for cols, rows in ((79, 24), (80, 23)):
@@ -139,11 +132,11 @@ for cols, rows in ((79, 24), (80, 23)):
 
 # 2. before a game, at 80x24: the field, the title and the keys over it; the best score from ~/.corral
 best_file('4321\n')
-t = Terminal(['bash', SH, '-l', '-s', '3'], tag='co', env=ENV)
+t = Terminal(['bash', SH, '-s', '3'], tag='co', env=ENV)
 run(t, 1.0)
 s = screen(t)
 lines = t.lines()
-hint = '←↑→↓ move  Space draw  Z slow draw  P stop'
+hint = '←↑→↓ go  Space stop  Z slow lines  P pause'
 at = lines[11].find(hint)
 check('the title, the keys, Space to play, centred', 'C O R R A L' in s and 'Space - play   Esc - the end' in s and
       at > 0 and abs(at - (80 - at - len(hint))) <= 1, lines[11].rstrip())
@@ -159,8 +152,8 @@ send(t, 'a', 0.3)
 check('keys do nothing yet', 'C O R R A L' in screen(t))
 done(t)
 
-# 3. Space: a game; the keys as a terminal sends them (at 120x30, the field in the middle)
-t = Terminal(['bash', SH, '-l', '-s', '3'], tag='co-l', cols=120, rows=30, env=ENV)
+# 3. Space: a game; the keys (at 120x30, the field in the middle)
+t = Terminal(['bash', SH, '-s', '3'], tag='co-k', cols=120, rows=30, env=ENV)
 run(t, 1.0)
 lines = t.lines()
 check('a wider terminal: the field (80 x 23 characters) in the middle', lines[4][20] == '⡏' and
@@ -171,109 +164,72 @@ fps = (stat(t)['frame'] - n0) / 3.0
 check('the pace: 30 frames a second', 28 <= fps <= 31, '%.1f' % fps)
 send(t, ' ', 0.5)
 st = stat(t)
-check('Space: a game - three lives, level 1, the marker at the bottom middle', st['lives'] == 3 and
-      st['level'] == 1 and (st['x'], st['y']) == (80, 91) and 'C O R R A L' not in screen(t), st)
-send(t, 'a', 0.05)
-a = stat(t)['d']
+check('Space: a game - three lives, level 1, the marker at the bottom middle, standing', st['lives'] == 3 and
+      st['level'] == 1 and (st['x'], st['y'], st['d']) == (80, 91, 0) and 'C O R R A L' not in screen(t), st)
+send(t, 'a', 0.4)
+a = stat(t)
 run(t, 0.4)
-st = stat(t)
-check('a: the marker left along the edge, 4 frames (5 dots), then still', a == 4 and st['d'] == 0 and st['x'] == 75,
-      (a, st['x']))
-send(t, '\x1b[C', 0.4)
-check('the right arrow: back the same', stat(t)['x'] == 80, stat(t)['x'])
-send(t, '\x1bOD', 0.4)
-check('the left arrow (application mode): left', stat(t)['x'] == 75, stat(t)['x'])
-send(t, 'w', 0.4)
-check('w: off the edge? not without a draw key', (stat(t)['x'], stat(t)['y']) == (75, 91))
-for k in range(25):
-    send(t, 'a', 0.05)
-st = until(t, lambda s: s['d'] == 0, 1)
-check('a held (its repeats): along the edge on and on', st['x'] < 20 and st['y'] == 91, st['x'])
+b = stat(t)
+check('a: the marker goes left along the edge, and on (one press)', a['d'] == 4 and b['x'] < a['x'] < 80 and
+      b['d'] == 4, (a['x'], b['x']))
 send(t, ' ', 0.2)
-check('Space: a line readied (DRAW on the top line)', stat(t)['ready'] == 1 and stat(t)['k'] == 1)
+c = stat(t)
+run(t, 0.4)
+check('Space: it stops', c['d'] == 0 and stat(t)['x'] == c['x'], c['x'])
+for key, d, name in (('\x1b[C', 2, 'the right arrow'), ('\x1bOD', 4, 'the left arrow (application mode)'),
+                     ('\x1b[1;2C', 2, 'Shift and the right arrow'), ('l', 2, 'L'), ('H', 4, 'H (a capital)')):
+    x0 = stat(t)['x']
+    send(t, key, 0.3)
+    st = stat(t)
+    check('%s: that way' % name, st['d'] == d and (st['x'] > x0 if d == 2 else st['x'] < x0), (x0, st['x']))
+send(t, 'a', 0.1)
+until(t, lambda s: s['x'] <= 16, 3)
+send(t, ' ', 0.2)
+x0 = stat(t)['x']
 send(t, 'w', 0.25)
 st = stat(t)
-check('w: the line drawn up, the marker going on by itself', st['n'] > 3 and st['y'] < 88 and st['d'] == 1, st)
+check('w: off the edge, drawing a line up, going on by itself', st['n'] > 3 and st['y'] < 88 and st['d'] == 1 and
+      st['x'] == x0, st)
 send(t, 'a', 0.1)
 st = until(t, lambda s: s['n'] == 0, 2)
-check('a: it turns, and reaching the edge the line claims the corner', st['score'] > 0 and st['pct'] >= 0 and
-      st['n'] == 0 and st['x'] == 0 and st['lives'] == 3 and st['ready'] == 0, st)
-check('the claim blue', bgs(t, 'blue') > 0, bgs(t, 'blue'))
-send(t, 's', 0.3)
+check('a: it turns, and reaching the edge the line claims the corner, blue', st['score'] > 0 and st['n'] == 0 and
+      st['x'] == 0 and st['lives'] == 3 and bgs(t, 'blue') > 0, (st['score'], bgs(t, 'blue')))
+check('... then stands (no further that way)', stat(t)['x'] == 0 and stat(t)['n'] == 0)
+score = st['score']
 send(t, 'z', 0.2)
-check('Z: a slow line readied', stat(t)['ready'] == 2 and stat(t)['k'] == 2)
+check('Z: slow lines (SLOW on the top line)', 'SLOW' in t.lines()[0] and stat(t)['k'] == 2)
+send(t, 'w', 0.3)
+send(t, ' ', 0.1)
+send(t, 'd', 0.5)
+f = stat(t)
+send(t, 's', 0.1)
+st = until(t, lambda s: s['n'] == 0, 3)
+check('a slow line: half the speed; its claim red, two points a dot', f['k'] == 2 and 4 <= f['x'] <= 12 and
+      st['score'] > score and bgs(t, 'red') > 0 and st['lives'] == 3, (f['x'], st['score'] - score, bgs(t, 'red')))
+send(t, 'zzzzzz', 0.3)
+check('Z held (its repeats): slow lines off, once', 'SLOW' not in t.lines()[0] and stat(t)['k'] == 1)
+send(t, 'z', 0.1)
+check('Z again: on', 'SLOW' in t.lines()[0])
 
-# 4. P stops and goes on; Esc ends; the terminal as it was
+# 4. P pauses and goes on; Esc ends; the terminal as it was
 send(t, 'p', 0.4)
 s1 = screen(t)
 run(t, 0.6)
-check('P: stopped, the message, nothing moves', 'stopped - P goes on' in s1 and screen(t) == s1)
+check('P: paused, the message, nothing moves', 'paused - P goes on' in s1 and screen(t) == s1)
 f1 = stat(t)['frame']
 send(t, 'p', 0.6)
-check('P again: on', 'stopped' not in screen(t) and stat(t)['frame'] > f1)
+check('P again: on', 'paused' not in screen(t) and stat(t)['frame'] > f1)
 send(t, '\x1b', 0.1)
 ok, same = ended(t)
 check('Esc: the end, the terminal as it was', ok and same)
 check('the best score not lower than it was: ~/.corral as it was', best_file() == '4321', best_file())
 done(t)
 
-# 5. the kitty keyboard protocol: asked, set, held keys, given back; a fast claim and a slow one
+# 5. a ~/.corral with no number in it; a game's end (one life, a spark beside the marker): the message, the score
+# kept, Space again
 best_file('nonsense')
-t = Terminal(['bash', SH, '-s', '3'], tag='co-kitty', cols=120, rows=30, env=ENV)
-kitty(t)
-run(t, 1.0)
-check('the protocol asked and set (report all keys, their release)', b'\x1b[>11u' in t.raw)
-check('a ~/.corral with no number in it: the best 0', stat(t)['best'] == 0)
-send(t, '\x1b[32u', 0.1)
-send(t, '\x1b[32;1:3u', 0.5)
-check('Space by the protocol: a game', stat(t)['lives'] == 3)
-send(t, '\x1b[97u', 0.5)
-a = stat(t)
-send(t, '\x1b[97;1:2u', 0.3)
-b = stat(t)
-send(t, '\x1b[97;1:3u', 0.3)
-c = stat(t)
-check('a held: the marker going left, through its repeats, until let go', a['d'] == 4 and b['d'] == 4 and
-      b['x'] < a['x'] < 80 and c['d'] == 0 and c['x'] <= b['x'], (a['x'], b['x'], c['x']))
-send(t, '\x1b[D', 0.75)
-send(t, '\x1b[1;1:3D', 0.2)
-send(t, '\x1b[32u', 0.05)
-send(t, '\x1b[A', 0.2)
-d = stat(t)
-send(t, '\x1b[1;1:3A', 0.3)
-e = stat(t)
-run(t, 0.3)
-check('Space and the up arrow held: a fast line up; the arrow let go: the marker still', d['k'] == 1 and d['n'] > 3 and
-      e['d'] == 0 and e['n'] - d['n'] <= 2 and stat(t)['n'] == e['n'], (d['n'], e['n'], stat(t)['n']))
-send(t, '\x1b[D', 0.1)
-st = until(t, lambda s: s['n'] == 0, 2)
-send(t, '\x1b[1;1:3D', 0.1)
-send(t, '\x1b[32;1:3u', 0.3)
-check('the left arrow: to the edge, a claim, blue', st['score'] > 0 and st['lives'] == 3 and bgs(t, 'blue') > 0,
-      (st['score'], bgs(t, 'blue')))
-score = st['score']
-send(t, '\x1b[C', 0.3)
-send(t, '\x1b[1;1:3C', 0.1)
-send(t, '\x1b[122u', 0.05)
-send(t, '\x1b[A', 0.3)
-f = stat(t)
-send(t, '\x1b[1;1:3A', 0.05)
-send(t, '\x1b[D', 0.1)
-st = until(t, lambda s: s['n'] == 0, 3)
-send(t, '\x1b[1;1:3D', 0.05)
-send(t, '\x1b[122;1:3u', 0.3)
-check('Z held: a slow line (k2, half the speed); its claim red, two points a dot', f['k'] == 2 and
-      st['score'] > score and bgs(t, 'red') > 0 and st['lives'] == 3, (f['k'], st['score'] - score, bgs(t, 'red')))
-send(t, '\x1b[27u', 0.1)
-ok, same = ended(t)
-check('Esc by the protocol: the end, the protocol given back', ok and same and t.raw.rfind(b'\x1b[<u') >
-      t.raw.rfind(b'\x1b[>11u'))
-done(t)
-
-# 6. a game's end (one life, a spark beside the marker): the message, the score kept, Space again
-os.unlink(os.path.join(HOME, '.corral'))
 LAST = os.path.join(HOME, 'last.sh')
-open(LAST, 'w').write(r'''
+open(LAST, 'w').write(r"""
 source <(head -n -1 "$1")
 eval "first_$(declare -f new_game)"
 new_game() {
@@ -282,11 +238,11 @@ new_game() {
       KON[0] = 1))
 }
 main
-''')
+""")
 t = Terminal(['bash', LAST, SH, '-s', '3'], tag='co-over', cols=120, rows=30, env=ENV)
-kitty(t)
 run(t, 1.0)
-send(t, '\x1b[32u\x1b[32;1:3u', 0.3)
+check('a ~/.corral with no number in it: the best 0', stat(t)['best'] == 0)
+send(t, ' ', 0.3)
 until(t, lambda s: s['lives'] == 0, 3)
 run(t, 1.8)
 s = screen(t)
@@ -298,16 +254,15 @@ check('Space not yet taken (a moment for the keys of the game to stop)', 'Space 
 d0 = dots(t)
 run(t, 2.0)
 check('the tangle goes on; then Space for another game', dots(t) != d0 and 'Space - again   Esc - the end' in screen(t))
-send(t, '\x1b[32u\x1b[32;1:3u', 0.15)
+send(t, ' ', 0.15)
 check('Space: another game', stat(t)['lives'] == 1 and 'G A M E' not in screen(t))
-send(t, '\x1b[99;5u', 0.1)
-ok, same = ended(t)
-check('Ctrl-C (sent by the protocol as a key: the game takes it): the end, the protocol given back',
-      ok and same and t.raw.rfind(b'\x1b[<u') > t.raw.rfind(b'\x1b[>11u'))
+send(t, '\x03', 0.1)
+ok, same = ended(t, status=False)
+check('Ctrl-C: the end, the terminal as it was', ok and same)
 done(t)
 
-# 7. resized: the field in the middle again; at 160x50 each dot drawn as four
-t = Terminal(['bash', SH, '-l', '-s', '7'], tag='co-big', env=ENV)
+# 6. resized: the field in the middle again; at 160x50 each dot drawn as four
+t = Terminal(['bash', SH, '-s', '7'], tag='co-big', env=ENV)
 run(t, 1.0)
 send(t, ' ', 0.5)
 fcntl.ioctl(t.fd, termios.TIOCSWINSZ, struct.pack('HHHH', 50, 160, 0, 0))
@@ -316,20 +271,20 @@ run(t, 1.5)
 lines = t.lines()
 check('resized to 160x50: the field 160 x 46 characters, its rim two dots thick, the keys on the top line',
       lines[2][0] == '⣿' and lines[47][159] == '⣿' and lines[2][1] == '⠛' and
-      lines[0].rstrip().endswith('P stop'), (lines[2][:2], lines[47][158:]))
+      lines[0].rstrip().endswith('P pause'), (lines[2][:2], lines[47][158:]))
 fcntl.ioctl(t.fd, termios.TIOCSWINSZ, struct.pack('HHHH', 24, 80, 0, 0))
 t.screen.resize(24, 80)
 run(t, 1.0)
 check('back to 80x24', t.lines()[1][0] == '⡏' and t.lines()[23][79] == '⣸' and 'LIVES 3' in t.lines()[0])
-send(t, '\x03', 0.1)
-ok, same = ended(t, status=False)
-check('Ctrl-C: the end, the terminal as it was', ok and same)
+send(t, '\x1b', 0.1)
+ok, same = ended(t)
+check('Esc: the end, the terminal as it was', ok and same)
 done(t)
 
 # Ctrl-Z and fg, from a shell
 t = Terminal(['bash', '--norc', '-i'], tag='co-shell', env=ENV)
 run(t, 0.5)
-t.send('bash %s -l\r' % SH)
+t.send('bash %s\r' % SH)
 run(t, 1.5)
 send(t, ' ', 0.5)
 mark = len(t.raw)
@@ -355,9 +310,9 @@ init_braille; init_field; layout; SEED=5; new_game; MSG='' MSGT=0; redraw
 declare -i f=0 c v d
 exec 5>"$2"
 while read -r k; do
-    KDIR=0 KDRAW=0
+    KDIR=0 KDRAW=1
     [[ $k == *u* ]] && KDIR=1; [[ $k == *r* ]] && KDIR=2; [[ $k == *d* ]] && KDIR=3; [[ $k == *l* ]] && KDIR=4
-    [[ $k == *S* ]] && KDRAW=2; [[ $k == *F* ]] && KDRAW=1
+    [[ $k == *S* ]] && KDRAW=2
     step; picture
     if ((f % 10 == 9)); then
         for ((c = 0; c < COLS * (ROWS - 1); c++)); do

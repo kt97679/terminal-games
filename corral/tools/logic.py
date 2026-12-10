@@ -3,8 +3,8 @@
 # Copyright (c) 2026 Kirill Timofeev
 """logic.py - the rules of corral.sh, each in a scene set up for it (CORRAL_TEST=1: the marker, tangles and sparks
 placed, keys held frame by frame; see the comment above test_state in corral.sh). The field is 160 x 92 dots, its
-rim an edge, 14220 open. The marker moves 1.25 dots a frame along edges, and off them only with a draw key held:
-fast at 1.25, slow at 0.625; the line it draws may not touch itself; when it reaches an edge, the part of the field
+rim an edge, 14220 open. The marker moves 1.25 dots a frame along edges; sent off them, it draws a line: fast at
+1.25, slow (Z) at 0.625; the line it draws may not touch itself; when it reaches an edge, the part of the field
 without the tangle is claimed, a point a dot (fast) or two (slow); edges no longer by the open field are edges no
 more. Standing still while drawing lights a fuse that burns back along the line; the tangle touching the line,
 the fuse or a spark reaching the marker, cost a life: the line rubbed out, the marker back where it left the edge,
@@ -72,7 +72,9 @@ check('... three lives, level 1, one tangle in the middle, the marker at the bot
 fs = play(*QUIET, 'f 10 r', 'f 10 l')
 check('along an edge: 1.25 dots a frame, either way', fs[9].x == 92 and fs[19].x == 79, (fs[9].x, fs[19].x))
 fs = play(*QUIET, 'f 10 u')
-check('off the edge only with a draw key held', fs[-1].y == 91 and not fs[-1].drawing)
+check('sent off the edge: a line drawn behind it, by itself', fs[-1].y == 79 and fs[-1].drawing and fs[-1].n == 13)
+fs = play(*QUIET, 'f 10 d', 'marker 159 40', 'f 10 r')
+check('not off the field', (fs[9].x, fs[9].y, fs[-1].x, fs[-1].y) == (80, 91, 159, 40) and not fs[-1].drawing)
 fs = play(*QUIET, 'marker 0 40', 'f 10 l', 'f 10 u')
 check('not off the field either; round a corner with the other key', fs[9].x == 0 and fs[19].y == 28,
       (fs[9].x, fs[19].y))
@@ -84,9 +86,9 @@ check('a fast line: 1.25 dots a frame, drawn D', fs[-1].drawing and fs[-1].y == 
       out[0][5 + 80] == 'D', (fs[-1].y, fs[-1].n))
 fs = play(*QUIET, 'f 10 uS')
 check('a slow one: 0.625 dots a frame', fs[-1].y == 85 and fs[-1].n == 7, fs[-1].y)
-fs = play(*QUIET, 'f 6 uF', 'f 10 u', 'f 6 rF')
-check('the draw key let go: the marker stops; held again: on', fs[15].y == fs[5].y and fs[15].x == 80 and
-      fs[-1].x == 87, (fs[5].y, fs[15].y, fs[-1].x))
+fs = play(*QUIET, 'f 6 u', 'f 10', 'f 6 r')
+check('stopped while drawing: it stands; sent on: on', fs[15].y == fs[5].y and fs[15].x == 80 and fs[15].drawing
+      and fs[-1].x == 87, (fs[5].y, fs[15].y, fs[-1].x))
 fs = play(*QUIET, 'f 8 uF', 'f 4 rF', 'f 4 dF', 'f 10 lF')
 check('the line may not touch itself (nor its corners)', (fs[-1].x, fs[-1].y) == (82, 86) and fs[-1].drawing and
       not fs[-1].dead, (fs[-1].x, fs[-1].y))
@@ -128,9 +130,9 @@ check('moving again, the fuse waits where it is; standing still again, it goes o
 fs = play(*QUIET, 'tangle 0 70 60 90 60', 'f 40 uF', 'f 50')
 lost = next(k for k, f in enumerate(fs) if f.lives == 2)
 check('the line drawn into the tangle: a life lost', (fs[lost].x, fs[lost].y) == (80, 60), (fs[lost].x, fs[lost].y))
-fs = play('new', 'nosparks', 'tangle 0 75 60 85 60 0 512 0 512', 'f 16 uF', 'f 5 F', 'set TFROZEN 0', 'f 30 F')
+fs = play(*QUIET, 'tangle 0 75 60 85 60 0 255 0 255', 'f 16 u', 'f 5', 'set TFROZEN 0', 'f 30')
 lost = next((k for k, f in enumerate(fs) if f.lives == 2), None)
-check('the tangle moving into the line: a life lost', lost is not None and fs[lost].y == 71 and lost < 30, lost)
+check('the tangle moving into the line: a life lost', lost is not None and fs[lost].y == 71 and 21 < lost < 40, lost)
 fs = play('new', 'set TFROZEN 1', 'f 400')
 check('sparks: two from the top middle, one each way along the edges', fs[29].nsparks == 1 and fs[59].nsparks == 2 and
       fs[89].sparks[0][0] > 90 and fs[89].sparks[1][0] < 70 and all(y == 0 for x, y in fs[89].sparks), fs[89].sparks)

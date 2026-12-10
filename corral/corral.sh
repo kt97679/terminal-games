@@ -5,40 +5,38 @@
 # Corral: a game in the manner of the 1981 arcade game Qix, written in pure bash, drawn in braille dots
 #
 # Not a port: written from the genre's rules; the numbers and the rest are this game's own. A field, empty but
-# for a tangle of lines whirling about in it. The marker runs along the field's edges; with a draw key held it
-# leaves them and draws a line across the field, and when the line reaches an edge again, the part of the field
-# without the tangle in it is claimed - drawn fast, a point a dot; drawn slow (at half the speed), two. The
-# tangle touching the line being drawn, a spark running along the edges reaching the marker, or the fuse that
-# burns along the line while the marker stands still reaching it, costs a life. A level is done with 75% of the
-# field claimed (1000 points for each percent more), or when a line parts two tangles (10000). Three lives; two
-# tangles from the third level; a spark more every 20 seconds of a level, up to six, and all faster each level.
+# for a tangle of lines whirling about in it. The marker runs along the field's edges; sent off them, it draws a
+# line across the field, and when the line reaches an edge again, the part of the field without the tangle in it
+# is claimed - drawn fast, a point a dot; drawn slow (at half the speed), two. The tangle touching the line being
+# drawn, a spark running along the edges reaching the marker, or the fuse that burns along the line while the
+# marker stands still reaching it, costs a life. A level is done with 75% of the field claimed (1000 points for
+# each percent more), or when a line parts two tangles (10000). Three lives; two tangles from the third level; a
+# spark more every 20 seconds of a level, up to six, and all faster each level.
 #
 # The field is 160 by 92 dots, two by four to a character: 80x24 characters, or twice as many with each dot
 # drawn as four. 30 frames a second.
 #
-# Keys: the arrows or W A S D move, Space draws fast, Z draws slow; P stops and goes on, Esc ends. The best score
-# is kept in ~/.corral.
+# Keys, as in Xonix: an arrow (or W A S D, H J K L) sends the marker that way, and it goes on until Space stops it
+# or it can go no further; Z switches slow lines on and off; P pauses, Esc ends. The best score is kept in
+# ~/.corral.
 
 set -u
 export LC_ALL=C
 
 usage() {
-    echo "usage: $0 [-l] [-s seed] [-h]"
-    echo "  -l       the keys as a terminal sends them (by default the kitty keyboard protocol is used where the"
-    echo "           terminal has it: a key is held as long as it is). Then on an edge a direction key moves the"
-    echo "           marker for 4 frames, its auto-repeat on; a draw key readies a line; and off the edges the"
-    echo "           marker goes on the way it was sent until it reaches one"
+    echo "usage: $0 [-s seed] [-h]"
     echo "  -s seed  the same tangles and sparks for the same keys at the same moments"
     echo "  -h       this"
-    echo "keys: the arrows or W A S D move, Space draws fast, Z draws slow (two points a dot); P stops and goes on;"
-    echo "      Space or Enter begins a game; Esc or Ctrl-C ends it; Ctrl-Z suspends it"
+    echo "keys: the arrows (or W A S D, H J K L) send the marker that way, and it goes on - along an edge, or off it"
+    echo "      drawing a line - until Space stops it or it can go no further; Z switches slow lines (two points a"
+    echo "      dot) on and off; P pauses and goes on; Space or Enter begins a game; Esc or Ctrl-C ends it;"
+    echo "      Ctrl-Z suspends it"
     exit 0
 }
 
-declare -i LEGACY=0 SEED=0 SEEDSET=0
-while getopts ":ls:h" opt; do
+declare -i SEED=0 SEEDSET=0
+while getopts ":s:h" opt; do
     case $opt in
-        l) LEGACY=1 ;;
         s) [[ $OPTARG =~ ^[0-9]{1,9}$ ]] || usage; SEED=10#$OPTARG SEEDSET=1 ;;
         *) usage ;;
     esac
@@ -269,13 +267,13 @@ picture() { # this frame's tangles, sparks, fuse and marker
 }
 
 STATUS=''
-KEYHINT=$'\xe2\x86\x90\xe2\x86\x91\xe2\x86\x92\xe2\x86\x93 move  Space draw  Z slow draw  P stop'
+KEYHINT=$'\xe2\x86\x90\xe2\x86\x91\xe2\x86\x92\xe2\x86\x93 go  Space stop  Z slow lines  P pause'
 status() { # the top line (with CORRAL_STATS: the frame, the keys taken, the line's length, the fuse)
     local s
     printf -v s 'SCORE %-7d LIVES %d  LEVEL %-2d %3d%% of %d%%  BEST %d' $SCORE $LIVES $LEVEL $PCT $TARGET $BEST
-    if ((!KITTY && LDRAW && !DRAWING && MODE == 1)); then ((LDRAW == 1)) && s+='  DRAW' || s+='  DRAW SLOW'; fi
+    ((SLOW)) && s+='  SLOW'
     ((STATS)) && s+="  F$FRAMES d$KDIR k$KDRAW n${#PXS[@]} f$FUSE x$MX y$MY"
-    if ((COLS >= ${#s} + 46)); then s+="$(printf '%*s' $((COLS - ${#s} - 42)) '')$KEYHINT"; else s=${s:0:COLS-1}; fi
+    if ((COLS >= ${#s} + 46)); then s+="$(printf '%*s' $((COLS - ${#s} - 43)) '')$KEYHINT"; else s=${s:0:COLS-1}; fi
     [[ $s == "$STATUS" ]] && return
     STATUS=$s
     printf '\e[1;1H\e[2K\e[7m%s\e[0m' "$s"
@@ -412,7 +410,7 @@ complete() { # the line drawn reached an edge: it is one; the part of the field 
     points $(((was - OPEN) * (SLOWLINE ? 2 : 1)))
     ((PCT = (AREA - OPEN) * 100 / AREA))
     PXS=() PYS=()
-    ((DRAWING = 0, FUSE = -1, STILL = 0, LDRAW = 0))
+    ((DRAWING = 0, FUSE = -1, STILL = 0))
     for i in ${!KON[@]}; do                     # sparks on lines no longer edges: gone, to come again
         ((KON[i])) && [[ ${ROW[KY[i]]:KX[i]:1} != L ]] && ((KON[i] = 0, PENDING++))
     done
@@ -536,7 +534,7 @@ move_tangle() { # move_tangle T: its ends a step on, its line kept off lines and
     ((RN % 10 == 0)) && tangle_velocity $((a + (RN >> 5 & 1)))
     if ((MODE == 1 && DRAWING)); then           # now and then it goes for the marker, the more the later
         rnd
-        if ((RN % (60 - 6 * (LEVEL < 8 ? LEVEL : 8)) == 0)); then
+        if ((RN % (160 - 15 * (LEVEL < 8 ? LEVEL : 8)) == 0)); then
             ((dx = MX * 256 + 128 - TX[a], dy = MY * 256 + 128 - TY[a], k = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy)))
             ((k)) && ((TVX[a] = dx * TVMAX / k, TVY[a] = dy * TVMAX / k))
         fi
@@ -619,7 +617,7 @@ start_level() { # a new field: the marker at the bottom, the tangles in the midd
     init_field
     ((TVMAX = TV0 + TVSTEP * (LEVEL - 1), TVMAX > 255 && (TVMAX = 255), TSTEPS = LEVEL >= 6 ? 2 : 1))
     ((SPV = SPV0 + SPVSTEP * (LEVEL - 1), SPV > SPVMAX && (SPV = SPVMAX), NT = LEVEL >= 3 ? 2 : 1))
-    ((MX = GW / 2, MY = GH - 1, MACC = 0, DRAWING = 0, FUSE = -1, STILL = 0, LDRAW = 0, LTIME = 0))
+    ((MX = GW / 2, MY = GH - 1, MACC = 0, DRAWING = 0, FUSE = -1, STILL = 0, LDIR = 0, LTIME = 0))
     PXS=() PYS=() TX=() TY=() TVX=() TVY=() TRG=() TRP=() THEAD=() QSET=()
     KX=() KY=() KD=() KH=() KACC=() KON=()
     ((PENDING = 2, SPWAIT = 30, HANDNEXT = 1))
@@ -649,7 +647,7 @@ after_death() { # the line drawn rubbed out, the marker back where it left the e
         ((MX = PXS[0], MY = PYS[0]))
     fi
     PXS=() PYS=()
-    ((DRAWING = 0, FUSE = -1, STILL = 0, LDRAW = 0, MACC = 0))
+    ((DRAWING = 0, FUSE = -1, STILL = 0, LDIR = 0, MACC = 0))
     for i in ${!KON[@]}; do ((KON[i] && c++)); done
     KX=() KY=() KD=() KH=() KACC=() KON=()
     ((PENDING += c, PENDING < 2 && (PENDING = 2), SPWAIT = 45, HANDNEXT = 1))
@@ -679,17 +677,10 @@ step() { # a frame of the game
 }
 
 # ---- the keys ---------------------------------------------------------------------------------------------
-# With the kitty keyboard protocol a key is down from its press to its release (and for a frame at least): the
-# marker moves while a direction key is held (the last pressed, of those held), draws while a draw key is.
-# Without it: a direction key moves the marker along an edge for the HOLD frames after it came (its
-# auto-repeat keeps it going); a draw key readies a line (LDRAW 1 fast, 2 slow), and off the edges the marker
-# goes on the way it was last sent (LDIR) until the line reaches an edge.
-declare -A KEYS=([up]=up [w]=up [down]=down [s]=down [left]=left [a]=left [right]=right [d]=right
-                 [space]=fast [z]=slow [x]=slow)
-declare -A DIRN=([up]=1 [right]=2 [down]=3 [left]=4)
-declare -Ai DOWN=() TAPPED=()
-declare -i KITTY=0 HOLD=4 LDIR=0 LHOLD=0 LDRAW=0 PAUSED=0 GO=0 QUIT=0 NOW=0
-MLAST=up
+# A direction key sets the marker going (LDIR), and it goes on: along an edge, or off it drawing a line, until
+# Space stops it or it can go no further. Z switches slow lines on and off (SLOW; its auto-repeat ignored).
+declare -A KEYS=([up]=1 [w]=1 [k]=1 [right]=2 [d]=2 [l]=2 [down]=3 [s]=3 [j]=3 [left]=4 [a]=4 [h]=4)
+declare -i LDIR=0 SLOW=0 ZLAST=-99 PAUSED=0 GO=0 QUIT=0 NOW=0
 now_us() { local t=${EPOCHREALTIME/[.,]/}; NOW=$((10#$t)); }
 key_there() { read -t 0 <&0; }
 snore_us() { # sleeps $1 microseconds
@@ -716,94 +707,44 @@ key_within_us() { # 0 as soon as a key is there, 1 if none came in $1 microsecon
         snore_us $d
     done
 }
-key_event() { # key_event KEY KIND: KIND 1 down, 2 repeat, 3 up
-    local k=$1 what
-    [[ $k == ' ' ]] && k=space
-    what=${KEYS[$k]:-}
-    if [[ -n $what ]]; then
-        if ((KITTY)); then
-            if (($2 == 3)); then unset "DOWN[$what]"; else DOWN[$what]=1 TAPPED[$what]=1; fi
-            [[ -n ${DIRN[$what]:-} ]] && (($2 == 1)) && MLAST=$what
-        elif (($2 != 3)); then
-            if [[ -n ${DIRN[$what]:-} ]]; then ((LDIR = DIRN[$what], LHOLD = FRAMES + HOLD))
-            elif [[ $what == fast ]]; then LDRAW=1
-            else LDRAW=2; fi
-        fi
-        [[ $what == fast ]] && (($2 == 1)) && GO=1
-        return
-    fi
+key_event() { # key_event KEY
+    local k=$1
+    [[ -n ${KEYS[$k]:-} ]] && { LDIR=${KEYS[$k]}; return; }
     case $k in
-        p) (($2 == 1)) && PAUSED=1 GO=1 ;;
-        enter) (($2 == 1)) && GO=1 ;;
-        esc) (($2 == 1)) && QUIT=1 ;;
+        ' ') LDIR=0 GO=1 ;;
+        z|x) ((FRAMES - ZLAST > 8 && (SLOW = !SLOW), ZLAST = FRAMES)) ;;    # (held: its repeats closer than that)
+        p) PAUSED=1 GO=1 ;;
+        enter) GO=1 ;;
+        esc) QUIT=1 ;;
     esac
-}
-arrow() { # arrow A|B|C|D KIND
-    case $1 in A) key_event up $2 ;; B) key_event down $2 ;; C) key_event right $2 ;; D) key_event left $2 ;; esac
 }
 read_keys() { # all the keys there are
     local k seq
-    local -i code kind
     while key_there; do
         IFS= read -rsn1 -d '' k || { QUIT=1; return; }
         if [[ $k == $'\e' ]]; then
-            if ! key_within_us 20000; then key_event esc 1; continue; fi
+            if ! key_within_us 20000; then key_event esc; continue; fi
             IFS= read -rsn1 -d '' k || { QUIT=1; return; }
             if [[ $k == O ]]; then                 # SS3: the arrows in the application mode
-                key_within_us 20000 && IFS= read -rsn1 -d '' k && arrow "$k" 1
-                continue
+                key_within_us 20000 && IFS= read -rsn1 -d '' k && seq=$k || continue
+            elif [[ $k == '[' ]]; then
+                seq=''
+                while key_within_us 20000 && IFS= read -rsn1 -d '' k; do seq+=$k; [[ $k == [A-Za-z~] ]] && break; done
+            else
+                key_event esc; continue
             fi
-            if [[ $k != '[' ]]; then key_event esc 1; continue; fi
-            seq=''
-            while key_within_us 20000 && IFS= read -rsn1 -d '' k; do seq+=$k; [[ $k == [A-Za-z~] ]] && break; done
-            if [[ $seq =~ ^([0-9]*)(;([0-9]*)(:([0-9]+))?)?([ABCD])$ ]]; then   # an arrow: [1;mods[:kind]]
-                arrow "${BASH_REMATCH[6]}" "${BASH_REMATCH[5]:-1}"
-                continue
-            fi
-            [[ $seq == *u ]] || continue           # kitty: code[:shifted];mods[:kind]u
-            seq=${seq%u}
-            [[ $seq =~ ^([0-9]+)(:[0-9]*)*(;([0-9]+)?(:([0-9]+))?)? ]] || continue
-            code=${BASH_REMATCH[1]} kind=${BASH_REMATCH[6]:-1}
-            if ((code == 27)); then key_event esc $kind
-            elif ((code == 13)); then key_event enter $kind
-            elif ((code == 99 && ${BASH_REMATCH[4]:-1} == 5)); then QUIT=1    # Ctrl-C
-            elif ((code >= 32 && code < 127)); then
-                printf -v k "\\x$(printf %x $code)"; key_event "${k,}" $kind
-            fi
+            case $seq in                           # an arrow, perhaps with modifiers: [1;mods]A
+                *A) key_event up ;; *B) key_event down ;; *C) key_event right ;; *D) key_event left ;;
+            esac
         elif [[ $k == $'\x03' ]]; then QUIT=1
-        elif [[ $k == [$'\r\n'] ]]; then key_event enter 1
+        elif [[ $k == [$'\r\n'] ]]; then key_event enter
         else
-            key_event "${k,}" 1
+            key_event "${k,}"
         fi
     done
 }
-take_keys() { # KDIR, KDRAW for this frame
-    local k
-    if ((KITTY)); then
-        KDIR=0
-        if ((${DOWN[$MLAST]:-0} || ${TAPPED[$MLAST]:-0})); then KDIR=${DIRN[$MLAST]}
-        else
-            for k in up right down left; do ((${DOWN[$k]:-0} || ${TAPPED[$k]:-0})) && { KDIR=${DIRN[$k]}; break; }; done
-        fi
-        ((KDRAW = ${DOWN[fast]:-0} || ${TAPPED[fast]:-0} ? 1 : (${DOWN[slow]:-0} || ${TAPPED[slow]:-0} ? 2 : 0)))
-        TAPPED=()
-    else
-        ((KDIR = DRAWING || FRAMES < LHOLD ? LDIR : 0, KDRAW = LDRAW))
-    fi
-}
-kitty_probe() { # does the terminal speak the kitty keyboard protocol? (half a second for its answers)
-    local r='' k
-    local -i end
-    printf '\e[?u\e[c'
-    now_us; ((end = NOW + 500000))
-    while ((NOW < end)) && key_within_us $((end - NOW)) && IFS= read -rsn1 -d '' k; do
-        r+=$k
-        [[ $r =~ $'\e'\[\?[0-9\;]*c$ ]] && break
-        now_us
-    done
-    [[ $r =~ $'\e'\[\?[0-9]+u ]]
-}
-clear_keys() { DOWN=() TAPPED=(); ((LHOLD = 0, PAUSED = 0, GO = 0)); }
+take_keys() { ((KDIR = LDIR, KDRAW = SLOW ? 2 : 1)); }      # KDIR, KDRAW for this frame
+clear_keys() { ((PAUSED = 0, GO = 0)); }
 
 wait_go() { # until Space, Enter or P (or Esc)
     clear_keys
@@ -833,10 +774,8 @@ load_best() {
 terminal_on() {
     stty -echo -icanon -iexten
     printf '\e[?1049h\e[?25l'
-    ((KITTY)) && printf '\e[>11u'
 }
 terminal_off() {
-    ((KITTY)) && printf '\e[<u'
     printf '\e[0m\e[?25h\e[?1049l'
     stty $stty_g 2>/dev/null
 }
@@ -867,7 +806,7 @@ play() {
         read_keys
         if ((PAUSED)); then
             if ((MODE == 1)); then
-                message 'stopped - P goes on'; wait_go; redraw; now_us; NEXTF=NOW; continue
+                message 'paused - P goes on'; wait_go; redraw; now_us; NEXTF=NOW; continue
             fi
             PAUSED=0
         fi
@@ -903,7 +842,7 @@ play() {
 # CORRAL_TEST=1: commands from stdin: "size COLSxROWS", "seed N", "new" (a game), "level N" (a new field, that
 # level), "marker X Y", "tangles N", "tangle T AX AY BX BY [AVX AVY BVX BVY]" (its ends, in dots; speeds in 1/256),
 # "spark X Y HEADING HAND", "nosparks", "put X Y CHARACTER", "set NAME VALUE" (TFROZEN, SFROZEN: the tangles,
-# the sparks stand still), "f N [KEYS]" (N frames with those keys held: u r d l a direction, F fast, S slow),
+# the sparks stand still), "f N [KEYS]" (N frames with those keys: u r d l a direction, S slow lines),
 # "row Y" (prints "R Y row"), "count CHARACTERS" (prints "C n", their number in the field), "draw" (prints
 # "D" and "cell attribute" pairs of the frame: STATIC and the frame's dots). After each frame: "F frame mode
 # score lives level open pct | marker x y drawing n fuse still dead clear | tangles n ax ay bx by ... | sparks n
@@ -949,10 +888,10 @@ test_main() {
             set) printf -v "$2" '%d' "$3" ;;
             f) n=$2 keys=${3:-}
                while ((n-- > 0)); do
-                   KDIR=0 KDRAW=0
+                   KDIR=0 KDRAW=1
                    [[ $keys == *u* ]] && KDIR=1; [[ $keys == *r* ]] && KDIR=2
                    [[ $keys == *d* ]] && KDIR=3; [[ $keys == *l* ]] && KDIR=4
-                   [[ $keys == *S* ]] && KDRAW=2; [[ $keys == *F* ]] && KDRAW=1
+                   [[ $keys == *S* ]] && KDRAW=2
                    step
                    test_state
                done ;;
@@ -980,8 +919,6 @@ main() {
     trap on_suspend TSTP
     trap on_resume CONT
     trap 'RESIZED=1' WINCH
-    stty -echo -icanon -iexten
-    ((LEGACY)) || { kitty_probe && KITTY=1; }
     terminal_on
     play
 }
