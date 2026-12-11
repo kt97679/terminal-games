@@ -8,19 +8,19 @@ kickout hole. One player, or two taking turns ball by ball; on the title the com
 ```
  T I L T
       ⣀⣀⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⠤⢄⣀⡀        A PINBALL TABLE
-   ⡠⠔⠉     ⡄   ⡄   ⡄   ⡄      ⠈⠑⠤⡀     the demo  1100
+   ⡠⠔⠉     ⡄   ⡄   ⡄   ⡄      ⠈⠑⠤⡀     the demo  110
  ⢀⠎        ⡇   ⡇   ⡇   ⡇         ⠘⡄
  ⡎          ⠐⠒  ⠐⠒  ⠐⠒           ⣀⢼⠁   Space - play
-⢰⠁                   ⣀⡀        ⢸⠊ ⠈⡆   BEST   0
-⢸         ⢀⡠⠤⣀    ⢀⡠⠤⣛⠃        ⢸   ⡇   BONUS 1000
-⢸         ⡎⠠⡦⠈⡆   ⡎⠠⡦⠈⡆        ⢸   ⡇   x1 x2 x3 x4 x5
-⢸         ⠘⠢⠤⠚    ⠘⠢⠤⠚         ⢸   ⡇   LANES   . . .   TARGETS | | |
-⢸ ⣤           ⢠⠔⠒⢤         ⢆⣀⠆ ⢸   ⡇
+⢰⠁         ⣀⣀⡀                 ⢸⠊ ⠈⡆   BEST   0
+⢸        ⡔⢉⣠⣤⣈⠱⡄  ⢀⡠⠤⣀         ⢸   ⡇   BONUS 0
+⢸       ⣸⠠⣿⣿⣿⣿⡆⢸  ⡎⠠⡦⠈⡆        ⢸   ⡇   x1 x2 x3 x4 x5
+⢸ ⣶⡆⠠ ⠠⡂⠈⢆⠘⠻⠿⠛⢠⠎  ⠘⠢⠤⠚         ⢸   ⡇   LANES   . . .   TARGETS | | |
+⢸ ⣤       ⠉⠒⠒⠊⢡⠔⠒⢤         ⢆⣀⠆ ⢸   ⡇
 ⢸ ⠿           ⢇⠐⠗⢀⠇        ⠐⠒  ⢸   ⡇
 ⢸ ⣶           ⠈⠑⠒⠉             ⢸   ⡇
 ⢸ ⠛                            ⢸   ⡇
-⢸ ⣿                            ⢸   ⡇
-⢸ ⠉                            ⢸   ⡇
+⢸ ⣿                            ⢸   ⡇   +100  BUMPER
+⢸ ⠉                            ⢸   ⡇   +10  SLINGSHOT
 ⢸                              ⢸   ⡇   Z or ←   left flipper
 ⢸  ⢸  ⣧                  ⢠⡇ ⢸  ⢸   ⡇   / or →   right flipper
 ⢸  ⢸  ⡏⢆                ⢀⠎⡇ ⢸  ⢸   ⡇   ↑        both
@@ -29,12 +29,13 @@ kickout hole. One player, or two taking turns ball by ball; on the title the com
 ⢸    ⠉⠢⢄⡀               ⣀⠤⠊⠁   ⢸   ⡇
 ⢸       ⠈⠷⣦⣄        ⢀⣤⡶⠏       ⢸   ⡇
 ⢸          ⠉⠛⠦⠄   ⠤⠞⠋⠁         ⢸   ⡇
-⢸                              ⢸⠉⠛⠉⡇
+⢸              ⠐⠖              ⢸⠉⠛⠉⡇
 ```
 
-(The title at 80×24, the computer playing: the ball over the right bumper. The drop targets are at the left wall,
-the kickout hole at the right, the plunger at the bottom of its lane on the right. On a terminal the walls, the
-bumpers, the slingshots, the flippers and the ball each have their colour, and what is hit lights up.)
+(The title at 80×24, the computer playing: the ball by the drop targets at the left with its trail behind it,
+just off the left bumper - lit, a ring spreading from it, sparks flying - and the points in the ticker beside. The
+kickout hole is at the right, the plunger at the bottom of its lane, the shoot-again lamp between the flippers. On a
+terminal the walls, the bumpers, the slingshots, the flippers and the ball each have their colour.)
 
 ## Running
 
@@ -98,6 +99,19 @@ The table is 72 dots wide and 92 high. 50 frames a second.
   second: 50 or more, DANGER; 80 or more, TILT - the flippers dead, the bumpers and targets scoring nothing, no
   bonus, until the ball drains. Three nudges in half a second tilt; two do not.
 - A ball that stands still for two seconds (on a post's top, say) is shaken free.
+
+## What lights up
+
+- The ball leaves a faint trail of where it was the last three frames.
+- A pop bumper hit lights up, a ring spreads from it and sparks fly; a slingshot lights and sparks.
+- A drop target sinks, lit, sending sparks; the top lanes' lamps light, and all three blink with the walls.
+- The walls blink lit for the multiplier, all the targets, an extra ball and the game's end; red, and the table
+  shaken, after a TILT, till the ball drains. A nudge shakes the table.
+- The kickout hole's lamp flashes while it holds the ball, which leaves it in a burst of sparks; the special's lamp
+  blinks while it is lit, the shoot-again lamp between the flippers while an extra ball waits.
+- The plunger snaps up as it shoots; the ball goes down the drain in a red spray.
+- The bonus is counted into the score at the drain, 1000 (times the multiplier) at a time, the score rolling up to
+  it; the last points go by in a ticker in the panel, and the messages glint.
 
 ## How it was checked
 

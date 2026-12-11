@@ -95,10 +95,11 @@ def main():
     rest = out[-50:]
     check('a ball on the raised left flipper: rolled down to its pivot, cradled there',
           all(o['bs'] == 2 and 1500 < o['x'] < 2200 and 7600 < o['y'] < 8000 for o in rest), '%d %d' % (rest[-1]['x'], rest[-1]['y']))
-    out = run('new\nset BONUS 3000\nset MULT 2\nball 3200 7000 0 0\nf 40\n')
-    d = [o for o in out if 'drain' in o['ev']]
-    check('between the flippers: the drain, the bonus paid times the multiplier (3000 x2)', d and d[0]['score'] == 6000
-          and d[0]['bs'] == 4, str(d[0]['score'] if d else None))
+    out = run('new\nset BONUS 3000\nset MULT 2\nball 3200 7000 0 0\nf 50\n')
+    d = [i for i, o in enumerate(out) if 'drain' in o['ev']]
+    steps = sorted(set(o['score'] for o in out[d[0]:])) if d else []
+    check('between the flippers: the drain, the bonus counted in, 1000 x2 every third frame (3000 x2)',
+          d and out[d[0]]['bs'] == 4 and steps == [0, 2000, 4000, 6000] and out[-1]['bonus'] == 0, str(steps))
 
     out = run('new\nf 50 p\nf 120\n')
     check('the plunger, its full pull (50 frames): the ball at 900/256 dots a frame, out of its lane',

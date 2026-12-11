@@ -66,6 +66,7 @@ declare -ai REST=(0 500 700 600 600 400 300 0 0 0 0 500 500 500)
 
 declare -i RN=0 X=0 C=0 S=0
 rnd() { ((SEED = (SEED * 1103515245 + 12345) & 0x7fffffff, RN = SEED >> 8)); }    # RN: 0 to 8388607
+fxrnd() { ((FXSEED = (FXSEED * 1103515245 + 12345) & 0x7fffffff, FXR = FXSEED >> 8)); }
 
 sincos() { # C, S: the cosine and sine of $1 degrees (x4096)
     local -i d=$1
@@ -158,18 +159,26 @@ declare -i INLANE=-1 SCOOL=0 TRESET=0 OVERT=0 BEST=0 DEMOSC=0 EXTRA=0 MSGT=0 DEE
 declare -ai FL=(0 0) FW=(0 0) F0=(0 0) LANE=(0 0 0) TGT=(1 1 1) FLASH=() BCOOL=() PSC=(0 0) PBALL=(1 1)
 declare -i HL=0 HR=0 HP=0
 EV='' MSG1='' MSG2=''
+# What only shows: sparks KX KY KVX KVY (Q), KL frames left, KI ink; the ball's trail TRX TRY (dots, the last
+# frames'); a bumper's ring RING (frames, growing); a target sinking SINK; the walls lit WFLASH frames (WINK their
+# ink: cyan, red after a tilt); the table shaken SHAKE frames; the plunger's snap PSNAP; the scores shown, rolling
+# up (DSC); the ticker of the last points (TICK). Their own random numbers (fxrnd): the game's are not touched.
+declare -ai KX=() KY=() KVX=() KVY=() KL=() KI=() TRX=() TRY=() RING=() SINK=(0 0 0) DSC=(0 0)
+declare -i WFLASH=0 WINK=14 SHAKE=0 PSNAP=0 FXSEED=4242 FXR=0 BCOUNT=0 LBLINK=0
+declare -a TICK=('' '')
 
 ball_on_plunger() { ((BS = 1, BX = 66 * Q + Q / 2, BY = 86 * Q + Q / 2, VX = 0, VY = 0, PULL = 0)); }
 
 new_ball() { # the table as at a ball's start, the ball on the plunger
-    ((MULT = 1, BONUS = 0, SPECIAL = 0, TILTM = 0, TILTED = 0, INLANE = -1, TRESET = 0))
+    ((MULT = 1, BONUS = 0, SPECIAL = 0, TILTM = 0, TILTED = 0, INLANE = -1, TRESET = 0, BCOUNT = 0))
+    ((WINK == 15)) && ((WFLASH = 0, WINK = 14))
     LANE=(0 0 0) TGT=(1 1 1) FL=(0 0) FW=(0 0)
     ball_on_plunger
 }
 
 new_game() { # $1: 1 a game, 0 the demo
     ((MODE = $1, CP = 0, DEMOSC = 0, EXTRA = 0))
-    PSC=(0 0) PBALL=(1 1)
+    PSC=(0 0) PBALL=(1 1) DSC=(0 0) TICK=('' '')
     MSG1='' MSG2=''
     new_ball
 }
@@ -180,6 +189,38 @@ points() { # points N: to the player (in the demo: the demo's)
     EV+=" +$1"
 }
 message() { MSG1=$1 MSG2=${2:-} MSGT=100; }
+
+sparks() { # sparks X Y N INK SPEED LIFE: sparks flying out from X, Y (Q), upwards more than down
+    local -i n=$3 i=0 a v
+    for ((; n > 0; n--)); do
+        while ((KL[i] + 0)); do ((i++)); done
+        ((i >= 48)) && return
+        fxrnd; ((a = 180 + FXR % 200 - 10))
+        fxrnd; ((v = $5 / 2 + FXR % ($5 / 2 + 1)))
+        sincos $a
+        fxrnd; ((KX[i] = $1, KY[i] = $2, KVX[i] = v * C / 4096, KVY[i] = v * S / 4096, KL[i] = $6 / 2 + FXR % ($6 / 2 + 1),
+                KI[i] = $4))
+    done
+}
+tick() { [[ $MODE == 2 ]] && return; TICK[1]=${TICK[0]}; TICK[0]=$1; }   # tick TEXT: into the panel's ticker
+fx() { # fx WHAT [ARG]: what an event shows
+    case $1 in
+        bumper) RING[$2]=8; sparks $BX $BY 8 16 420 14; tick "+100  BUMPER" ;;
+        sling) sparks $BX $BY 5 16 300 10; tick "+10  SLINGSHOT" ;;
+        target) SINK[$2]=8; sparks $((TGX[$2] * Q + Q)) $(((TGY1[$2] + TGY2[$2]) * Q / 2)) 6 16 260 12; tick "+500  TARGET" ;;
+        targets) WFLASH=60 WINK=14; tick "+5000  ALL TARGETS" ;;
+        lane) tick "+$2  LANE" ;;
+        lanes) WFLASH=60 WINK=14 LBLINK=60; tick "+3000  ALL LANES" ;;
+        hole) tick "+1000  HOLE" ;;
+        eject) sparks $BX $BY 8 16 360 14 ;;
+        extra) WFLASH=90 WINK=14; tick "EXTRA BALL" ;;
+        nudge) SHAKE=8 ;;
+        tilt) SHAKE=20 WFLASH=1000000 WINK=15 ;;
+        drain) sparks $BX $((TH * Q - Q)) 12 17 380 20 ;;
+        launch) PSNAP=4 ;;
+        over) WFLASH=120 WINK=14 ;;
+    esac
+}
 
 # ---- the ball -------------------------------------------------------------------------------------------
 collide() { # the ball's centre in a wall's band (MASK): put out to its edge, the speed into the wall turned
@@ -201,11 +242,12 @@ collide() { # the ball's centre in a wall's band (MASK): put out to its edge, th
     if ((k >= 11)); then                            # a pop bumper: a kick out (a little askew), 100
         rnd
         ((VX += KICKB * nx / 4096 + RN % 81 - 40, VY += KICKB * ny / 4096))
-        if ((BCOOL[k] <= 0 && !TILTED)); then points 100; ((BCOOL[k] = 8, FLASH[k] = 6)); EV+=" bumper$((k - 10))"; fi
+        if ((BCOOL[k] <= 0 && !TILTED)); then points 100; ((BCOOL[k] = 8, FLASH[k] = 6)); EV+=" bumper$((k - 10))"; fx bumper $k; fi
     elif ((k == 3 || k == 4)) && ((-vn > 64 && !TILTED)); then       # a slingshot, hit hard enough
         ((VX += KICKS * nx / 4096, VY += KICKS * ny / 4096, FLASH[k] = 5))
         points 10
         EV+=" sling$((k - 2))"
+        fx sling
     fi
 }
 
@@ -251,9 +293,11 @@ target_down() {
     points 500
     ((BONUS += 1000, BONUS > 40000 && (BONUS = 40000)))
     EV+=" target$(($1 + 1))"
+    fx target $1
     if ((TGT[0] + TGT[1] + TGT[2] == 0)); then        # all three: 5000, the special lit, up again in a second
         points 5000
         ((TRESET = 50))
+        fx targets
         if ((!SPECIAL)); then SPECIAL=1; message 'TARGETS DOWN' 'SPECIAL LIT'; else message 'TARGETS DOWN' '5000'; fi
     fi
 }
@@ -299,11 +343,12 @@ zones() { # where the ball is: a top lane, the kickout hole, the plunger, the dr
         if ((l != INLANE)); then
             INLANE=l
             if ((!TILTED)); then
-                if ((LANE[l])); then points 100; else points 300; LANE[l]=1; ((BONUS += 1000)); fi
+                if ((LANE[l])); then points 100; fx lane 100; else points 300; LANE[l]=1; ((BONUS += 1000)); fx lane 300; fi
                 EV+=" lane$((l + 1))"
                 if ((LANE[0] && LANE[1] && LANE[2])); then
                     LANE=(0 0 0)
                     points 3000
+                    fx lanes
                     if ((MULT < 5)); then ((MULT++)); message "BONUS x$MULT"; else message 'LANES' '3000'; fi
                 fi
             fi
@@ -317,8 +362,9 @@ zones() { # where the ball is: a top lane, the kickout hole, the plunger, the dr
         EV+=' hole'
         if ((!TILTED)); then
             points 1000
+            fx hole
             ((BONUS += 1000, BONUS > 40000 && (BONUS = 40000)))
-            if ((SPECIAL)); then ((SPECIAL = 0, EXTRA++)); message 'EXTRA BALL'; EV+=' extra'; fi
+            if ((SPECIAL)); then ((SPECIAL = 0, EXTRA++)); message 'EXTRA BALL'; EV+=' extra'; fx extra; fi
         fi
     fi
     ((BX > 63 * Q + Q / 2 && BY > 84 * Q && VY > -64 && VY < 64)) && { ball_on_plunger; EV+=' back'; }
@@ -326,15 +372,22 @@ zones() { # where the ball is: a top lane, the kickout hole, the plunger, the dr
     if ((BX < 0 || BY < -4 * Q || BX >= TW * Q)); then ((ESCAPED++)); ball_on_plunger; EV+=' escaped'; fi
 }
 
-drain() { # the ball gone: the bonus, times the multiplier (none after a tilt)
-    local -i b=BONUS*MULT
-    ((BS = 4, BT = 60))
+drain() { # the ball gone: the bonus counted into the score, times the multiplier (none after a tilt)
+    ((BS = 4, BT = 60, BCOUNT = TILTED ? 0 : BONUS))
     EV+=' drain'
+    fx drain
     if ((TILTED)); then message 'TILT'
-    else
-        points $b
-        if ((MULT > 1)); then message "BONUS $BONUS x$MULT" "$b"; else message "BONUS $BONUS"; fi
-    fi
+    elif ((MULT > 1)); then message "BONUS $BONUS x$MULT" "$((BONUS * MULT))"
+    else message "BONUS $BONUS"; fi
+}
+count_bonus() { # a frame of the bonus counted: 1000 (times the multiplier) every third frame; 0 while there is more
+    local -i b
+    ((BCOUNT > 0)) || return 0
+    ((FRAMES % 3)) && return 1
+    ((b = BCOUNT < 1000 ? BCOUNT : 1000, BCOUNT -= b, BONUS -= b))
+    points $((b * MULT))
+    ((BCOUNT > 0)) && return 1
+    return 0
 }
 
 next_ball() { # after a drain: the same player again for an extra ball, else the next; the game over after all
@@ -342,7 +395,9 @@ next_ball() { # after a drain: the same player again for an extra ball, else the
     ((PBALL[CP]++))
     ((MODE == 1 && PLAYERS == 2)) && ((CP = 1 - CP))
     if ((PBALL[CP] > BALLS)); then
-        if ((MODE == 1)); then ((MODE = 2, OVERT = 150, BS = 0)); message 'GAME OVER'; EV+=' over'
+        if ((MODE == 1)); then
+            ((MODE = 2, OVERT = 150, BS = 0, PSC[0] > BEST && (BEST = PSC[0]), PSC[1] > BEST && (BEST = PSC[1])))
+            message 'GAME OVER'; EV+=' over'; fx over
         else new_game 0; fi
         return
     fi
@@ -364,7 +419,8 @@ nudge() { # the table bumped: the ball kicked a little; too often, TILT
     rnd
     ((VY -= 150, VX += RN % 161 - 80, TILTM += 35))
     EV+=' nudge'
-    if ((TILTM >= 80)); then ((TILTED = 1)); message 'T I L T'; EV+=' tilt'
+    fx nudge
+    if ((TILTM >= 80)); then ((TILTED = 1)); message 'T I L T'; EV+=' tilt'; fx tilt
     elif ((TILTM >= 50)); then message 'DANGER'; fi
 }
 
@@ -374,10 +430,29 @@ lanes_turn() { # a flipper's key: the top lanes' lights moved round, left or rig
     if (($1 < 0)); then LANE=($b $c $a); else LANE=($c $a $b); fi
 }
 
+effects() { # a frame of what only shows: sparks fly and fade, rings grow, flashes and shakes run down
+    local -i k
+    for k in ${!KL[@]}; do ((KL[k])) && ((KX[k] += KVX[k], KY[k] += KVY[k], KVY[k] += 6, KL[k]--)); done
+    for k in ${!RING[@]}; do ((RING[k] > 0 && RING[k]--)); done
+    for k in 0 1 2; do ((SINK[k] > 0 && SINK[k]--)); done
+    ((WFLASH > 0 && WFLASH--, SHAKE > 0 && SHAKE--, PSNAP > 0 && PSNAP--, LBLINK > 0 && LBLINK--))
+    ((TILTED || WINK != 15)) || WFLASH=0
+    for k in 0 1; do                                # the scores shown roll up to the scores
+        ((DSC[k] < PSC[k] && (DSC[k] += (PSC[k] - DSC[k]) / 5 > 10 ? (PSC[k] - DSC[k]) / 5 : (PSC[k] - DSC[k] < 10 ? PSC[k] - DSC[k] : 10)),
+          DSC[k] > PSC[k] && (DSC[k] = PSC[k])))
+    done
+    if ((BS == 2 || BS == 3)); then                 # the ball's trail: where it was the last three frames
+        TRX=("$((BX >> 8))" "${TRX[@]:0:3}") TRY=("$((BY >> 8))" "${TRY[@]:0:3}")
+    else
+        TRX=() TRY=()
+    fi
+}
+
 step() { # a frame of the table
     local -i k
     ((FRAMES++))
     for k in ${!FLASH[@]}; do ((FLASH[k] > 0 && FLASH[k]--)); done
+    effects
     for k in ${!BCOOL[@]}; do ((BCOOL[k] > 0 && BCOOL[k]--)); done
     ((TILTM > 0 && TILTM--, SCOOL > 0 && SCOOL--, MSGT > 0 && --MSGT == 0 && MODE != 2)) && MSG1='' MSG2=''
     if ((TRESET > 0 && --TRESET == 0)); then TGT=(1 1 1); fi
@@ -387,11 +462,11 @@ step() { # a frame of the table
         1) if ((HP)); then ((PULL < PMAX && PULL++))
            elif ((PULL > 0)); then
                ((BS = 2, VY = -(LMIN + (LMAX - LMIN) * PULL / PMAX), VX = 0, PULL = 0))
-               EV+=' launch'
+               EV+=' launch'; fx launch
            fi ;;
         2) move_ball; zones ;;
-        3) ((--BT <= 0)) && ((BS = 2, BX -= 3 * Q, VX = -560, VY = -120, SCOOL = 30)) ;;
-        4) ((--BT <= 0)) && next_ball ;;
+        3) ((--BT <= 0)) && { ((BS = 2, BX -= 3 * Q, VX = -560, VY = -120, SCOOL = 30)); fx eject; } ;;
+        4) count_bonus && ((--BT <= 0)) && next_ball ;;
     esac
     for k in 0 1; do ((FW[k] && BS != 2)) && ((FL[k] = F0[k] + FW[k])); done
     ((MODE == 2 && OVERT > 0 && --OVERT == 0)) && { new_game 0; message 'GAME OVER'; MSGT=250; }
@@ -425,9 +500,11 @@ declare -a BR=() SG=()
 declare -A EXPR=()
 declare -i ROWS=24 COLS=80 Z=1 OR=0 OC=0 PC=40 K=0
 # inks: 1 walls, 2 posts, 3 slingshots, 4 bumpers, 5 targets, 6 lamps, 7 the hole, 8 the plunger, 9 flippers,
-# 10 a slingshot lit, 11 a bumper lit, 12 a lamp lit, 13 the ball
-SGC=('' '0;36' '0;37' '0;35' '0;33' '0;32' '0;2;33' '0;34' '0;37' '0;1;91' '0;1;95' '0;1;93' '0;1;93' '0;1;97')
-BASE='' BASEINK=''
+# 10 a slingshot lit, 11 a bumper lit, 12 a lamp lit, 13 the ball's trail, 14 the walls lit, 15 the walls after a
+# tilt, 16 sparks, 17 the drain's sparks, 18 a bumper's ring, 20 the ball
+SGC=('' '0;36' '0;37' '0;35' '0;33' '0;32' '0;2;33' '0;34' '0;37' '0;1;91' '0;1;95' '0;1;93' '0;1;93' '0;2;37'
+     '0;1;96' '0;1;91' '0;1;93' '0;1;91' '0;93' '' '0;1;97')
+BASE='' BASEINK='' BASEINK14='' BASEINK15=''
 init_braille() { # BR[v]: the braille character of dots v, as UTF-8 bytes (U+2800 + v)
     local -i v
     for ((v = 1; v < 256; v++)); do
@@ -492,8 +569,11 @@ base() { # the table's walls, posts, slingshots and bumpers: drawn once (BASE, B
     line 63 18 70 12 2                              # the one-way gate
     plot $((SAX - 2)) $((SAY - 1)) 7; plot $((SAX - 2)) $SAY 7; plot $((SAX - 1)) $((SAY + 1)) 7
     plot $SAX $((SAY + 1)) 7; plot $((SAX + 1)) $((SAY + 1)) 7; plot $((SAX + 2)) $SAY 7; plot $((SAX + 2)) $((SAY - 1)) 7
-    BASE='' BASEINK=''
-    for i in ${!CUR[@]}; do BASE+=" [$i]=${CUR[i]}" BASEINK+=" [$i]=${INK[i]}"; done
+    BASE='' BASEINK='' BASEINK14='' BASEINK15=''
+    for i in ${!CUR[@]}; do
+        BASE+=" [$i]=${CUR[i]}" BASEINK+=" [$i]=${INK[i]}"
+        if ((INK[i] == 1)); then BASEINK14+=" [$i]=14" BASEINK15+=" [$i]=15"; else BASEINK14+=" [$i]=${INK[i]}" BASEINK15+=" [$i]=${INK[i]}"; fi
+    done
 }
 
 dots_expr() { # dots_expr KEY "X Y ...": EXPR[KEY], the arithmetic that draws those dots (ink K)
@@ -561,11 +641,21 @@ picture() { # this frame's dots: the table, then what moves and what lights
     local -i i x y b p d j k
     local key
     eval "CUR=($BASE)"
-    eval "INK=($BASEINK)"
+    if ((WFLASH > 0 && (WFLASH / 6) % 2 == 0)); then  # the walls lit, blinking
+        if ((WINK == 15)); then eval "INK=($BASEINK15)"; else eval "INK=($BASEINK14)"; fi
+    else
+        eval "INK=($BASEINK)"
+    fi
     for k in 11 12 13; do                               # a bumper lit as it kicks
         ((FLASH[k] > 0)) || continue
         key="b $k"; [[ -n ${EXPR[$key]:-} ]] || { local -a c=(${CIRS[k - 11]}); bump_dots "$key" ${c[0]} ${c[1]} ${c[2]}; }
         draw "$key" 11
+    done
+    for k in 11 12 13; do                               # its ring, growing out from it
+        ((RING[k] > 0)) || continue
+        ((d = 5 + (8 - RING[k]) / 2))
+        key="r $k $d"; [[ -n ${EXPR[$key]:-} ]] || { local -a c=(${CIRS[k - 11]}); ring_dots "$key" ${c[0]} ${c[1]} $d; }
+        draw "$key" 18
     done
     for k in 3 4; do                                    # a slingshot lit
         ((FLASH[k] > 0)) || continue
@@ -573,13 +663,19 @@ picture() { # this frame's dots: the table, then what moves and what lights
         draw "$key" 10
     done
     for j in 0 1 2; do                                  # the drop targets up; the top lanes' lamps
-        if ((TGT[j])); then key="t $j"; [[ -n ${EXPR[$key]:-} ]] || dots_expr "$key" "$(tdots $j)"; draw "$key" 5; fi
+        if ((TGT[j])); then key="t $j"; [[ -n ${EXPR[$key]:-} ]] || dots_expr "$key" "$(tdots $j)"; draw "$key" 5
+        elif ((SINK[j] > 0)); then                      # going down, lit
+            key="t $j ${SINK[j]}"; [[ -n ${EXPR[$key]:-} ]] || dots_expr "$key" "$(tdots $j ${SINK[j]})"; draw "$key" 12
+        fi
         key="l $j"; [[ -n ${EXPR[$key]:-} ]] || dots_expr "$key" "$((25 + 8 * j)) 13 $((26 + 8 * j)) 13 $((27 + 8 * j)) 13"
-        if ((LANE[j])); then draw "$key" 12; else draw "$key" 6; fi
+        if ((LBLINK > 0)); then (((LBLINK / 4) % 2)) && draw "$key" 12 || draw "$key" 6
+        elif ((LANE[j] && !TILTED)); then draw "$key" 12; else draw "$key" 6; fi
     done
     key='sp'; [[ -n ${EXPR[$key]:-} ]] || dots_expr sp "$((SAX - 1)) $((SAY + 3)) $SAX $((SAY + 3)) $((SAX + 1)) $((SAY + 3))"
-    if ((SPECIAL && FRAMES % 30 < 15)); then draw sp 12; else draw sp 6; fi
-    ((p = PULL * 4 / PMAX))                             # the plunger, pulled down
+    if ((SPECIAL && FRAMES % 30 < 15 || BS == 3 && FRAMES % 6 < 3)); then draw sp 12; else draw sp 6; fi
+    key='sa'; [[ -n ${EXPR[$key]:-} ]] || dots_expr sa "31 89 32 89 33 89 32 90"   # the shoot-again lamp
+    if ((EXTRA && FRAMES % 20 < 10)); then draw sa 12; else draw sa 6; fi
+    ((p = PSNAP > 0 ? -1 : PULL * 4 / PMAX))         # the plunger, pulled down (snapped up as it shoots)
     key="p $p"; [[ -n ${EXPR[$key]:-} ]] || dots_expr "$key" "65 $((88 + p)) 66 $((88 + p)) 67 $((88 + p)) 68 $((88 + p)) 66 $((89 + p)) 67 $((89 + p))"
     draw "$key" 8
     for i in 0 1; do                                    # the flippers
@@ -587,17 +683,36 @@ picture() { # this frame's dots: the table, then what moves and what lights
         key="f $i $d"; [[ -n ${EXPR[$key]:-} ]] || flipper_dots $i $d
         draw "$key" 9
     done
+    for i in ${!KL[@]}; do ((KL[i])) && plot $((KX[i] >> 8)) $((KY[i] >> 8)) ${KI[i]}; done      # sparks
+    for ((i = 1; i < ${#TRX[@]}; i++)); do                # the trail, where the ball has moved far enough
+        ((x = TRX[i] - (BX >> 8), y = TRY[i] - (BY >> 8), x * x + y * y >= 4)) && plot ${TRX[i]} ${TRY[i]} 13
+    done
     if ((BS == 1 || BS == 2 || BS == 3)); then          # the ball
         ((x = (BX >> 8) - 1, y = (BY >> 8) - 1))
         if ((x >= 0 && y >= 0 && x + 3 <= TW && y + 3 <= TH)); then
             if ((Z == 1)); then ((p = (y & 3) * 2 + (x & 1), b = (OR + (y >> 2)) * COLS + OC + (x >> 1)))
             else ((p = y & 1, b = (OR + (y >> 1)) * COLS + OC + x)); fi
             [[ -n ${EXPR[ball $p]:-} ]] || ball_dots $p
-            K=13; ((${EXPR[ball $p]}))
+            K=20; ((${EXPR[ball $p]}))
         fi
     fi
 }
-tdots() { local -i y; local d=''; for ((y = TGY1[$1]; y <= TGY2[$1]; y++)); do d+=" ${TGX[$1]} $y $((TGX[$1] + 1)) $y"; done; echo "$d"; }
+tdots() { # tdots J [SINK]: a drop target's dots (sinking: its lower part, less of it as SINK runs down)
+    local -i y y0=TGY1[$1]
+    local d=''
+    (($# > 1)) && ((y0 = TGY2[$1] - (TGY2[$1] - TGY1[$1]) * $2 / 8))
+    for ((y = y0; y <= TGY2[$1]; y++)); do d+=" ${TGX[$1]} $y $((TGX[$1] + 1)) $y"; done
+    echo "$d"
+}
+ring_dots() { # ring_dots KEY X Y R: a circle's dots
+    local -i a
+    local d=''
+    for ((a = 0; a < 360; a += 8)); do
+        sincos $a
+        d+=" $(($2 + ($4 * C + (C < 0 ? -2048 : 2048)) / 4096)) $(($3 + ($4 * S + (S < 0 ? -2048 : 2048)) / 4096))"
+    done
+    dots_expr "$1" "$d"
+}
 bump_dots() { # bump_dots KEY X Y R: a bumper lit - filled
     local -i x y r=$4
     local d=''
@@ -614,13 +729,20 @@ sling_dots() { # sling_dots K: a slingshot's kicker face, thick
     dots_expr "s $1" "$d"
 }
 
-render() { # the cells that changed, to the terminal; then the top line and the panel
-    local out='' c
-    local -i v last=-2 sg=-1
+declare -i OFFC=0 SHOWNOFF=0
+render() { # the cells that changed, to the terminal (the table a column to the right while it shakes); the panel
+    local out='' c blank
+    local -i v last=-2 sg=-1 r
+    ((OFFC = SHAKE > 0 && (SHAKE >> 1) % 2 ? 1 : 0))
+    if ((OFFC != SHOWNOFF)); then                    # shaken (or back): the table's place cleared, all of it again
+        printf -v blank '%*s' $((Z * TW / 2 + 2)) ''
+        for ((r = 0; r < Z * TH / 4; r++)); do out+=$'\e['"$((r + 2 + OR));$((OC + 1))H$blank"; done
+        SHOWN=() SHOWNOFF=OFFC
+    fi
     for c in ${!CUR[@]} ${!SHOWN[@]}; do
         ((v = ${CUR[c]:-0}, v && (v |= INK[c] << 8), v == ${SHOWN[c]:--1})) && continue
         if ((v)); then SHOWN[c]=v; else unset 'SHOWN[c]'; fi
-        ((c == last + 1 && c % COLS)) || out+=$'\e['"$((c / COLS + 2));$((c % COLS + 1))H"
+        ((c == last + 1 && c % COLS)) || out+=$'\e['"$((c / COLS + 2));$((c % COLS + 1 + OFFC))H"
         ((v >> 8 == sg)) || { out+=${SG[v >> 8]:-$'\e[0m'}; ((sg = v >> 8)); }
         out+=${BR[v & 255]}
         last=c
@@ -648,12 +770,12 @@ panel() { # the top line: the name and the best; beside the table: scores, ball,
         pline 1 "the demo  $DEMOSC"
         pline 3 'Space - play' 1
     elif ((PLAYERS == 1)); then
-        pline 0 "SCORE  ${PSC[0]}" 1
+        pline 0 "SCORE  ${DSC[0]}" 1
         pline 1 ''
         if ((MODE == 1)); then pline 3 "BALL $((PBALL[0] > BALLS ? BALLS : PBALL[0])) OF $BALLS"; else pline 3 'Space - again' 1; fi
     else
         for i in 0 1; do
-            if ((CP == i && MODE == 1)); then pline $i "> PLAYER $((i + 1))   ${PSC[i]}" 1; else pline $i "  PLAYER $((i + 1))   ${PSC[i]}"; fi
+            if ((CP == i && MODE == 1)); then pline $i "> PLAYER $((i + 1))   ${DSC[i]}" 1; else pline $i "  PLAYER $((i + 1))   ${DSC[i]}"; fi
         done
         if ((MODE == 1)); then pline 3 "BALL $((PBALL[CP] > BALLS ? BALLS : PBALL[CP])) OF $BALLS"; else pline 3 'Space - again' 1; fi
     fi
@@ -665,8 +787,10 @@ panel() { # the top line: the name and the best; beside the table: scores, ball,
     l+="  TARGETS "; for i in 0 1 2; do ((TGT[i])) && l+='| ' || l+='_ '; done
     pline 7 "$l"
     ((SPECIAL)) && pline 8 'SPECIAL LIT AT THE HOLE' '1;94' || pline 8 ''
-    pline 10 "$MSG1" '1;97'
+    if ((MSGT > 0 && MSGT % 20 >= 16)); then pline 10 "$MSG1" '1;93'; else pline 10 "$MSG1" '1;97'; fi   # (a glint)
     pline 11 "$MSG2" '1;97'
+    pline 12 "${TICK[0]}" '0;93'
+    pline 13 "${TICK[1]}" 2
     pline 14 "$KEYS1" 2
     pline 15 "$KEYS2" 2
     pline 16 "$KEYS3" 2

@@ -124,6 +124,14 @@ def main():
     b = top(t)
     check('the demo: the computer launches the ball and plays', ok and b['frame'] > a['frame'] + 80 and b['deep'] == 0,
           '%s -> %s' % (a and a['frame'], b and b['frame']))
+    sparks = ticker = False
+    end = time.time() + 15
+    while time.time() < end and not (sparks and ticker):
+        t.pump(0.01)
+        ticker = ticker or any('BUMPER' in ln or 'SLINGSHOT' in ln or 'TARGET' in ln for ln in t.lines()[12:15])
+        sparks = sparks or any(t.screen.buffer[r][c].fg == 'brightbrown' and t.screen.buffer[r][c].bold and
+                               0x2801 <= ord(t.screen.buffer[r][c].data or ' ') <= 0x28ff for r in range(1, 24) for c in range(37))
+    check('its hits: sparks and lights in bright yellow in the table, the points in the panel\'s ticker', sparks and ticker)
     t.send(' ')
     run(t, 0.4)
     a = top(t)
@@ -148,8 +156,14 @@ def main():
     t.send('\x1b[A')
     run(t, 0.15)
     check('the up arrow: both', top(t)['fr'] == 896 and top(t)['fl'] == 896)
+    col0 = t.lines()[12].index('\u28b8')
     t.send('n')
-    run(t, 0.05)
+    shifted, end = False, time.time() + 0.4
+    while time.time() < end:
+        t.pump(0.005)
+        shifted = shifted or t.lines()[12].find('\u28b8') == col0 + 1
+    check('N: the table shaken - drawn a column to the right for a moment, then back', shifted and
+          t.lines()[12].index('\u28b8') == col0, str(col0))
     t.send('n')
     run(t, 0.2)
     check('N, N: the table nudged twice - DANGER', 'DANGER' in screen(t))
