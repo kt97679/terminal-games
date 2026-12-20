@@ -1,11 +1,13 @@
 # STALK (БРОДЯГА)
 
 STALK - БРОДЯГА, "the tramp", on its title screen - for the terminal, in bash. The original is a dungeon game for
-Soviet PDP-11 clones (the DVK and the SM-4 under RT-11, with a 15IE-00-013 terminal), made in Ulyanovsk at ULPI
-"Голография" in 1989, after the Strugatskys' *Roadside Picnic*. Its source is lost. This version was rebuilt from the
-program itself, `STALK.SAV`, whose rules were read from its disassembly and written down in
-[STALK-RULES.md](STALK-RULES.md): the same number gives the same dungeon, and the same keys the same game. The game
-speaks Russian; `-e` plays it in English, explained in [ENGLISH.md](ENGLISH.md).
+Soviet PDP-11 clones (the DVK and the SM-4 under RT-11, with a 15IE-00-013 terminal), written in Pascal at ULPI's
+"Голография" laboratory in Ulyanovsk in 1989 - by Sergey Vershinin, a colleague recalls - after the Strugatskys'
+*Roadside Picnic*. Its own source is lost (one has been rebuilt from another copy since: see
+[its history](#its-history-and-its-other-copies)). This version was rebuilt from the program itself, `STALK.SAV`,
+whose rules were read from its disassembly and written down in [STALK-RULES.md](STALK-RULES.md): the same number
+gives the same dungeon, and the same keys the same game. The game speaks Russian; `-e` plays it in English, explained
+in [ENGLISH.md](ENGLISH.md).
 
 ```
         ПОДЗЕМЕЛЬЕ             1
@@ -129,6 +131,35 @@ every turn, and `stalk.sh` is checked against that model every turn. What differ
 - `N`, the boss key, clears the screen until `P`, instead of sending the 15IE-00-013's control codes;
 - where the original wrote outside its map and overwrote its own variables, a beast chasing you stays where it is;
 - three slips of the original's screen with your `@` are mended (`-o` shows them).
+
+## Its history, and its other copies
+
+The game went round the DVKs and UKNCs under several names - ЗОНА, СТАЛКЕР, ПИКНИК (`ZONA.SAV`, `PIKNIK.SAV`) and,
+here, БРОДЯГА - its messages changed with a binary editor while the game itself stayed the same. Its copyright line
+names only the laboratory: `(C)УЛЬЯНОВСК УЛПИ "ГОЛОГРАФИЯ"`. In January 2024 Yuri Finkel, who worked there,
+wrote that the author was his colleague Sergey Vershinin, and that some messages had been changed in later copies: a
+magazine, *Wireless World*, turned into an obstetrics journal, and - he was not sure - a severed head had been the
+remains of the previous traveller. All this, with the links, is on Nikita Zimin's
+[page about the game](https://nzeemin.github.io/stalk.html).
+
+In March and April 2021 Nikita Zimin, with members of the [zx-pk.ru forum](https://zx-pk.ru/threads/29331-igra-quot-zona-quot-na-dvk.html)
+(Alexey Kislyi above all), disassembled a copy of the game into MACRO-11 that builds byte for byte, and then rebuilt its
+Pascal - DVK Pascal, after OMSI Pascal-1 - which compiles to the same program but for a byte of its header. Both are in
+his [uknc-various](https://github.com/nzeemin/uknc-various) repository: `STALK/STALK.MAC` and
+[`STALK-PASCAL/STALK1.PAS`](https://github.com/nzeemin/uknc-various/blob/master/STALK-PASCAL/STALK1.PAS). There are
+also Alexander Tishin's [commented version](http://sandro.pdp-11.ru/misc/stalker/stalk_literate.pas) of that source,
+Sergey Vakulenko's [Free Pascal adaptation](https://github.com/sergev/vak-opensource/blob/master/languages/pascal/game-stalker/stalk1.pas)
+and Nikita Zimin's [version for the browser](https://nzeemin.github.io/stalk/stalk.html).
+
+His copy (`STALK/STALK.GME`, at the repository's commit d8ca079) and ours (`STALK.SAV`, after its own unpacker has run,
+as [`tools/unpack.py`](tools/unpack.py) does it) have the same code, word for word: of their 24 KB only text differs -
+the copyright line and 17 messages rewritten, 10 more with a letter or a sign changed. His says `(H) Hacked by Oleg
+H.`, calls the game СТАЛКЕР and has its text in KOI-8, small letters too; ours has the laboratory's copyright line,
+calls the game БРОДЯГА and is in KOI-7 capitals, as the DVK's terminal had them - and has the two messages Finkel
+remembered as the first ones, `ЗАЧИТАННЫЙ ЖУРНАЛ "ИЛЕКТРОНИКС ЭНД УАЙРЛЕСС УОРЛД(РАДИО)"` and `ОСТАНКИ ПРЕДЫДУЩЕГО
+ПУТЕШЕСТ...`; his has neither, but `ЗАЧИТАННЫЙ ЖУРНАЛ "АКУШЕРСТВО И ГИНЕКОЛОГИЯ"` and `ОТРЕЗАННАЯ ГОЛОВА ПРЕДЫДУЩЕГО
+СТАЛКЕРА` among its own. So ours looks the earlier of the two, and `STALK1.PAS`, being the same program, is a second
+account of the rules this version follows - one written in Pascal, with its variables named.
 
 ## The original, and the tools
 

@@ -47,8 +47,9 @@ documentation are in [`ftp.nvg.ntnu.no/`](ftp.nvg.ntnu.no/pub/mirrors/metalab.un
 a mirror of that tape. The ports follow them closely and keep their variable names, so the two can be read side by
 side.
 
-XONIX, STALK, MARS, KALAH and PATRUL have no surviving source. They were rebuilt from the programs themselves, found on an RT-11
-disk image of the [soviet-tetris](https://github.com/corkscrewey/soviet-tetris) project. [`stalk/tools/`](stalk/tools/)
+XONIX, STALK, MARS, KALAH and PATRUL have no surviving source (for STALK Nikita Zimin has since reconstructed one from
+another copy: see [`stalk/README.md`](stalk/README.md)). These versions were rebuilt from the programs themselves, found
+on an RT-11 disk image of the [soviet-tetris](https://github.com/corkscrewey/soviet-tetris) project. [`stalk/tools/`](stalk/tools/)
 holds what that took - a PDP-11 emulator that plays the originals, a disassembler, a model of STALK and the checks of
 `stalk.sh` against it - and a script that downloads the two programs, which are not kept here;
 [`mars/tools/`](mars/tools/), [`kalah/tools/`](kalah/tools/) and [`patrul/tools/`](patrul/tools/) play MARS, KALAH
