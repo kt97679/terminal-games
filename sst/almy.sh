@@ -19,8 +19,9 @@
 # The random numbers are the C library's rand() of Linux (glibc), so a tournament game here is the one that
 # Almy's program, built on Linux, would deal for the same number.
 #
-# Commands are words, abbreviated as you like (COMMANDS lists them; HELP <command> reads sst.doc, which
-# sst/tools/fetch.sh fetches into sst/). Ctrl-C quits.
+# Commands are words, abbreviated as you like (COMMANDS lists them; HELP <command> reads Almy's sst.doc - in the
+# current directory, or almy.doc beside this file, which sst/tools/almy/fetch.sh fetches). Ctrl-C quits.
+# "sst.sh -a" runs this program; sst.sh itself is the PDP-11 game of 1977 (SST.SAV).
 
 set -u
 export LC_ALL=C
@@ -37,7 +38,7 @@ TESTMODE=''
 while getopts ":qT:h" opt; do
     case $opt in
         q) QUICK=1 ;;
-        T) TESTMODE=$OPTARG TESTRUN=1 QUICK=1 ;;   # for sst/tools: math, rand, game (seed from SST_SEED)
+        T) TESTMODE=$OPTARG TESTRUN=1 QUICK=1 ;;   # for sst/tools/almy: math, rand, game (seed from SST_SEED)
         *) usage ;;
     esac
 done
@@ -530,7 +531,7 @@ helpme() { # HELP <command>: its section of sst.doc
     done
     if ((i == 23)); then cmdbuf=" ABBREV"; else cmdbuf="  Mnemonic:  ${commands[i]^^}"; fi
     doc=sst.doc
-    [[ -r $doc ]] || doc=$SSTDIR/sst.doc
+    [[ -r $doc ]] || doc=$SSTDIR/almy.doc
     if [[ ! -r $doc ]]; then
         prout 'Spock-  "Captain, that information is missing from the'
         prout '   computer. You need to find SST.DOC and put it in the'
@@ -941,11 +942,11 @@ setup() {
     skip 1
     newqad 0
     ((nenhere)) && shldup=1
-    [[ $TESTMODE == setup ]] && dump_state   # (sst/tools)
+    [[ $TESTMODE == setup ]] && dump_state   # (sst/tools/almy)
     ((neutz)) && attack 0   # bad luck to start in a Romulan Neutral Zone
 }
 
-dump_state() { # for sst/tools: the state after setup, then exit
+dump_state() { # for sst/tools/almy: the state after setup, then exit
     local -i i j
     local l
     echo "pos $quadx $quady $sectx $secty"
@@ -4676,7 +4677,7 @@ eta() { # COMPUTER
 sst_test() {
     local op a b c
     case $TESTMODE in
-        math) # lines "op args": the results, for sst/tools/logic.py to check against Python's math
+        math) # lines "op args": the results, for sst/tools/almy/logic.py to check against Python's math
             while read -r op a b c; do
                 case $op in
                     sqrt) fsqrt $a; echo $R ;;
@@ -4698,7 +4699,7 @@ sst_test() {
             for ((c = 0; c < b; c++)); do rand_; echo $RR; done
             ;;
         game | setup) QUICK=1; clear_state; main "$@" ;;
-        eval) # each line a command of bash, in a fresh game's state (sst/tools/logic.py)
+        eval) # each line a command of bash, in a fresh game's state (sst/tools/almy/logic.py)
             clear_state
             while IFS= read -r a; do eval "$a"; echo; echo "@@"; done
             ;;

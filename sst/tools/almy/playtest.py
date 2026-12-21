@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Kirill Timofeev
-"""playtest.py - sst.sh as a player meets it, in a pseudo-terminal: -h and a wrong option; a game begun by
+"""playtest.py - almy.sh as a player meets it, in a pseudo-terminal: -h and a wrong option; a game begun by
 answering the questions and one begun from the command line; the same tournament game dealt twice the same; the
 short-range scan, the Enterprise where the game said it is; HELP and its pages (a key goes on, nothing of the
 text is lost); the alerts typed slowly, and at once with -q; a game frozen and thawed; EMEXIT; QUIT and the
 questions after it; Ctrl-C and the end of the input; no complaint of bash anywhere; the terminal as it was.
 
-usage: playtest.py      (needs pyte; HELP's check needs sst.doc: sh sst/tools/fetch.sh)
+usage: playtest.py      (needs pyte; HELP's check needs almy.doc: sh sst/tools/almy/fetch.sh)
 """
 import os
 import re
@@ -18,10 +18,10 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', '..', 'stalk', 'tools'))
+sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'stalk', 'tools'))
 from human import Terminal  # noqa: E402
 
-SH = os.path.abspath(os.environ.get('SST_SH', os.path.join(HERE, '..', 'sst.sh')))
+SH = os.path.abspath(os.environ.get('SST_SH', os.path.join(HERE, '..', '..', 'almy.sh')))
 results = []
 
 
@@ -110,7 +110,7 @@ def main():
 
     # HELP and its pages; the slow alerts; EMEXIT
     work = tempfile.mkdtemp(prefix='sst-play-')
-    doc = os.path.join(HERE, '..', 'sst.doc')
+    doc = os.path.join(HERE, '..', '..', 'almy.doc')
     t = start(['tournament', '3', 'short', 'fair', 'secret'], 'sst-help', cwd=work)
     wait(t, 'COMMAND> ')
     if os.path.exists(doc):
@@ -126,7 +126,7 @@ def main():
               'quadrant. \r\n\r\n[HIT SPACE BAR TO CONTINUE]\r                           \rIn general, not all' in s,
               repr(s[s.find('quadrant. '):][:120]))
     else:
-        check('HELP: (no sst.doc: sh sst/tools/fetch.sh)', True)
+        check('HELP: (no almy.doc: sh sst/tools/almy/fetch.sh)', True)
     sent = t.now()
     t.send('destruct\r')
     wait(t, r'SELF-DESTRUCT-SEQUENCE-ACTIVATED', 10)

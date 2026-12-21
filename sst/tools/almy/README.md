@@ -1,18 +1,18 @@
-# sst/tools - how sst.sh was checked
+# sst/tools/almy - how almy.sh was checked
 
-The original program, the RT-11 `SST.SAV` of 1978, is at dbit.com, which these tools could not reach; and its
-FORTRAN source is lost. So `sst.sh` was checked against what it was made from: Tom Almy's C conversion of the
+`../../almy.sh` is Tom Almy's C version of the game (`sst.sh -a`), in bash; its original is a C program, so it
+was checked against what it was made from: Tom Almy's C conversion of the
 PDP-11 FORTRAN, his `sst.doc`, and the arithmetic of a C program - doubles, libm and glibc's rand(), which Python
 has too.
 
-    sh sst/tools/fetch.sh            # Almy's sst.doc into sst/, his C source into sst/tools/almy/ (both checked by SHA-256)
-    python3 sst/tools/logic.py       # 18 checks, a few minutes
-    python3 sst/tools/playtest.py    # 20 checks in a pseudo-terminal (needs pyte), half a minute
-    python3 sst/tools/bot.py 1 10    # ten tournament games played to their end, some minutes each
+    sh sst/tools/almy/fetch.sh            # Almy's sst.doc as sst/almy.doc, his C source into sst/tools/almy/c/ (SHA-256)
+    python3 sst/tools/almy/logic.py       # 18 checks, a few minutes
+    python3 sst/tools/almy/playtest.py    # 20 checks in a pseudo-terminal (needs pyte), half a minute
+    python3 sst/tools/almy/bot.py 1 10    # ten tournament games played to their end, some minutes each
 
 ## logic.py - the arithmetic against the C's
 
-`sst.sh -T math|rand|setup|eval` lets a script reach the game's routines; `logic.py` writes the C's formulas in
+`almy.sh -T math|rand|setup|eval` lets a script reach the game's routines; `logic.py` writes the C's formulas in
 Python, line for line, and compares:
 
 - `math`: sqrt, sin and cos, atan2, log, exp and pow of the port against Python's math, to about 1e-9 (sqrt, whose
@@ -30,8 +30,8 @@ Python, line for line, and compares:
   the Klingons destroyed, those that lose their firepower, the energy spent on empty space;
 - `attack`: 300 attacks of Klingon phasers on the Enterprise, shields up and down: the hits typed, the critical
   hits and the devices they damage, the energy and the shields left;
-- `texts`: the 743 messages of the C's source (sst/tools/almy, without CLOAK, CAPTURE, SCORE and DEBUG) are in
-  `sst.sh`, word for word.
+- `texts`: the 743 messages of the C's source (sst/tools/almy/c, without CLOAK, CAPTURE, SCORE and DEBUG) are in
+  `almy.sh`, word for word.
 
 What it found and what was done about it: the C's `bigger`, the larger of a course's sine and cosine, is never 1,
 because its angles are made with 0.5235988 for pi/6; on a course along an axis it is 1 - 1e-14 or so, and it

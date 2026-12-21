@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Kirill Timofeev
-"""logic.py - sst.sh's arithmetic against the C's: Almy's C computes in doubles, with the C library's rand() and
-libm; sst.sh in integers of millionths and billionths, with glibc's rand() rebuilt. Python's floats are those
-doubles and its math is that libm, so the C's formulas are written here in Python, line for line, and sst.sh -T
+"""logic.py - almy.sh's arithmetic against the C's: Almy's C computes in doubles, with the C library's rand() and
+libm; almy.sh in integers of millionths and billionths, with glibc's rand() rebuilt. Python's floats are those
+doubles and its math is that libm, so the C's formulas are written here in Python, line for line, and almy.sh -T
 must give what they give:
 
   math     sqrt, sin and cos, atan2, log, exp, pow against Python's math (to about 1e-9)
@@ -14,7 +14,7 @@ must give what they give:
   moves    1200 moves (automatic to a sector, to a quadrant and sector, manual): where the ship ends
   phasers  automatic phasers on 1 to 4 Klingons, then the hits typed and the energies left: the C's numbers
   attack   the Klingons' phaser attacks, critical hits and all: the hits typed, the energy and shields left
-  texts    every message of the C's source (sst/tools/almy, sh fetch.sh) is in sst.sh, word for word
+  texts    every message of the C's source (sst/tools/almy/c, sh fetch.sh) is in almy.sh, word for word
 
 usage: logic.py [-q] [NAME...]      (-q: only the failures and the summary)
 """
@@ -30,7 +30,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-SH = os.path.abspath(os.environ.get('SST_SH', os.path.join(HERE, '..', 'sst.sh')))
+SH = os.path.abspath(os.environ.get('SST_SH', os.path.join(HERE, '..', '..', 'almy.sh')))
 S, T = 10 ** 6, 10 ** 9
 QUIET = '-q' in sys.argv
 results = []
@@ -454,9 +454,9 @@ def unifdef(src):
 
 
 def t_texts():
-    files = sorted(glob.glob(os.path.join(HERE, 'almy', '*.c')))
+    files = sorted(glob.glob(os.path.join(HERE, 'c', '*.c')))
     if not files:
-        check('texts: (no C source: sh sst/tools/fetch.sh)', True)
+        check('texts: (no C source: sh sst/tools/almy/fetch.sh)', True)
         return
     sh = open(SH).read()
     pieces = []
@@ -485,7 +485,7 @@ def t_texts():
                         n += 1
                         if line not in blob and line.replace('\x1b', '\\e') not in blob:
                             missing.append(line)
-    check('texts: the %d messages of the C are in sst.sh' % n, not missing, str(missing[:3]))
+    check('texts: the %d messages of the C are in almy.sh' % n, not missing, str(missing[:3]))
 
 
 TESTS = {'math': t_math, 'rand': t_rand, 'setup': t_setup, 'tracks': t_tracks, 'moves': t_moves,

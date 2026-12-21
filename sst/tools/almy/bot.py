@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Kirill Timofeev
-"""bot.py - a captain for sst.sh: plays whole tournament games through sst.sh -T game, as a player would type
+"""bot.py - a captain for almy.sh: plays whole tournament games through almy.sh -T game, as a player would type
 them, and fails a game in which bash complains or the game stops answering. It reads its short-range scans and
 star charts; fights what is in the quadrant (shields up, phasers, torpedoes), docks when it is low, flies to the
 nearest known Klingons, explores with long-range scans, and now and then does the rest: planets (orbit, sensors,
@@ -19,7 +19,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SH = os.path.abspath(os.environ.get('SST_SH', os.path.join(HERE, '..', 'sst.sh')))
+SH = os.path.abspath(os.environ.get('SST_SH', os.path.join(HERE, '..', '..', 'almy.sh')))
 VERBOSE = '-v' in sys.argv
 ARGS = [int(a) for a in sys.argv[1:] if a.isdigit()]
 FIRST = ARGS[0] if ARGS else 1
@@ -29,7 +29,7 @@ COUNT = ARGS[1] if len(ARGS) > 1 else 12
 class Game:
     def __init__(self, seed):
         self.p = subprocess.Popen(['bash', SH, '-T', 'game'], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                  stderr=subprocess.PIPE, cwd=os.path.join(HERE, '..'))
+                                  stderr=subprocess.PIPE, cwd=os.path.join(HERE, '..', '..'))
         self.out = ''
         self.err = ''
         self.seed = seed
@@ -205,7 +205,7 @@ def play(seed, length, skill):
     g.read(limit=2)
     end = re.search(r'It is stardate [\d.]+ \.\n\n(.*)', g.out)
     try:
-        os.remove(os.path.join(HERE, '..', 'botsave.trk'))
+        os.remove(os.path.join(HERE, '..', '..', 'botsave.trk'))
     except OSError:
         pass
     return g, (end.group(1) if end else ('(quit after %d turns)' % turns)), ended

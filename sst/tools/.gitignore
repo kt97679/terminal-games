@@ -1,4 +1,10 @@
-# fetch.sh's output: Almy's C source (not kept here)
-/almy/
+# fetch.sh's output: the original, SST.SAV and SST.DOC (not kept here)
+/orig/
+# almy/fetch.sh's output: Almy's C source (not kept here)
+/almy/c/
 # what the runs leave
 __pycache__/
+/fail/
+/games/
+/cover.pkl
+/all.txt

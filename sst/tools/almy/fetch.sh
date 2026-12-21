@@ -1,11 +1,11 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Kirill Timofeev
-# fetch.sh - Tom Almy's Super Star Trek: its sst.doc into sst/ (where HELP <command> reads it), its C source into
-# sst/tools/almy/ (for logic.py). Neither is kept in the repository; they come from a copy of his 2015 sources on
+# fetch.sh - Tom Almy's Super Star Trek: its sst.doc into sst/almy.doc (where almy.sh's HELP <command> reads it),
+# its C source into sst/tools/almy/c/ (for logic.py). Neither is kept in the repository; they come from a copy of his 2015 sources on
 # GitHub, at the commit the tools were checked with, and each file is checked by its SHA-256; files already there
 # and right are left alone. Needs curl or wget, and sha256sum or python3.
-#     sh sst/tools/fetch.sh            (from anywhere)
+#     sh sst/tools/almy/fetch.sh       (from anywhere)
 set -eu
 cd "$(dirname "$0")"
 BASE=https://raw.githubusercontent.com/agiacalone/super-startrek/f068799f7e8721ce9ade850d4dd56708ddb8f147
@@ -23,9 +23,9 @@ get() { # get NAME SHA256 DEST
     [ "$(sha "$3.part")" = "$2" ] || { rm -f "$3.part"; die "$1 is not the one these tools were checked with"; }
     mv "$3.part" "$3"
 }
-mkdir -p almy
-get sst.doc d4ac6f237f25cfa97f28086891b298402b43e96eb4817d8ee21d46c47db3b54d ../sst.doc
-while read -r f h; do get "$f" "$h" "almy/$f"; done << 'EOF'
+mkdir -p c
+get sst.doc d4ac6f237f25cfa97f28086891b298402b43e96eb4817d8ee21d46c47db3b54d ../../almy.doc
+while read -r f h; do get "$f" "$h" "c/$f"; done << 'EOF'
 ai.c 257dc39ef6d16d49d9783158ba0a932a2342c3cebf0bb6b02460333fc6897c9a
 battle.c 87b38ae46f6dba2f122f32edf5d37716f4a584a640a35fdc191a1caf2dd22087
 events.c 033df72657dfc1f21f9e2d95fe0dc3c9816b870776f8081a6e8f1405575ccfc4
@@ -38,4 +38,4 @@ setup.c 49321f9fee626cbb4632ffb0ed22fd631b5f5c27b1d7aab572e4f86826a47c96
 sst.c e348aa9a78f11a08f001a62c2a1e4c8c002addc25486ce2e9c374eef33883398
 sst.h 0fa1613913424e489392020eef3924b3068f6e60429bd80b595a3d73aa253ec3
 EOF
-say "sst/sst.doc and sst/tools/almy/ there"
+say "sst/almy.doc and sst/tools/almy/c/ there"

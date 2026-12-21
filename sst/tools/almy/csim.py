@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Kirill Timofeev
 """csim.py - the C of Almy's setup.c (choose(), setup(), newqad()) in Python's doubles, with the C library's
-rand() through ctypes: setup(tournament, length, skill) gives the lines sst.sh -T setup prints (logic.py setup)."""
+rand() through ctypes: setup(tournament, length, skill) gives the lines almy.sh -T setup prints (logic.py setup)."""
 import ctypes
 import ctypes.util
 import math
