@@ -20,7 +20,7 @@ playable again in a modern terminal: each is one bash script, as close to the or
 | [Tetris](tet85/) | TET85, "GAME BY PAJITNOV A.L.", (C) ВЦ АН СССР 1985: Pascal, RT-11, a VT52 |
 | [Stado (СТАДО)](stado/) | STADO, «Стадо» by А.Л. Пажитнов (touches by Р.А. Бронштейн), 1988: Pascal, RT-11, the 15IE-00-013; in Russian |
 | [Adventure (ADVENT)](advent/) | ADVENT, Crowther and Woods' Colossal Cave (the 350-point version) in Russian, 1991: FORTRAN IV, RT-11, the DVK |
-| [Super Star Trek](sst/) | SST by David Matuszek and Paul Reynolds, University of Texas, 1973-74, in PDP-11 FORTRAN ("Latest update-21 Sept 78"): ported from Tom Almy's C conversion of its PDP-11 listing |
+| [Super Star Trek](sst/) | U.T. Super Star Trek by David Matuszek and Paul Reynolds, University of Texas: the PDP-11 build of March 1977 (RT-11 FORTRAN IV), rebuilt from its code; `-a`: Tom Almy's C of a later version |
 | [Spacewar!](spacewar/) | Spacewar! 3.1 by Steve Russell and the MIT team, 24 Sep 1962: the PDP-1 and its Type 30 display, drawn in braille dots; a computer pilot added |
 | [LUNAR](lunar/) | the Lunar Landing Game by Jim Storer, Lexington High School, fall 1969: FOCAL on a PDP-8/I and a teletype, with FOCAL's arithmetic to the bit; a picture of the descent in braille dots added |
 | [Lines](lines/) | Color Lines, Gamos 1992 (DOS): its rules and random numbers, after a reconstruction of LINES.EXE |
@@ -61,10 +61,11 @@ DOCKER, Space Invaders, Jumping Jack, Tetris, Stado and Adventure come from the 
 another disk); each one's `tools/` fetches the program, runs it in the same emulator and compares the bash version
 with it.
 
-Super Star Trek's PDP-11 FORTRAN source is lost; Tom Almy turned a listing of it into C, and `sst.sh` is his
-program. [`sst/tools/`](sst/tools/) fetches its source and documentation and checks the port's arithmetic -
-integers standing for the C's doubles - against the C's formulas computed in Python's doubles: the galaxies of
-tournament games, torpedo tracks, moves, phaser hits.
+Super Star Trek is `SST.SAV` of dbit.com, an RT-11 FORTRAN IV program of 1977 whose source is lost:
+[`sst/tools/`](sst/tools/) turns its threaded code back into FORTRAN, runs it in the same emulator beside
+`sst.sh` - bots, random and hand-set games - and compares the two byte for byte; its software floating point is
+modelled bit for bit. `sst.sh -a` plays Tom Almy's C conversion of a later PDP-11 version, whose port
+[`sst/tools/almy/`](sst/tools/almy/) checks against the C's formulas computed in Python's doubles.
 
 Spacewar! is the PDP-1's: its paper tape (Steve Russell's, at bitsavers.org) is run in an emulated PDP-1 by
 [`spacewar/tools/`](spacewar/tools/), which fetches it and compares `spacewar.sh` with it point for point.
