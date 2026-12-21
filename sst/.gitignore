@@ -1,0 +1,4 @@
+# fetch.sh's output: Almy's manual, read by HELP (not kept here)
+/sst.doc
+# saved games: FREEZE and EMEXIT write them in the current directory
+*.trk
