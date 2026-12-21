@@ -281,7 +281,7 @@ def float_to_dec(x):
 class Machine:
     def __init__(self, image, term, ips, sj=False, files=None, fpu=False):
         self.mem = bytearray(65536)
-        self.mem[:len(image)] = image[:RAM_TOP]
+        self.mem[:min(len(image), RAM_TOP)] = image[:RAM_TOP]   # (an overlaid program is longer: its overlays stay in the file)
         self.term = term
         self.r = [0] * 8
         self.n = self.z = self.v = self.c = 0
