@@ -3,3 +3,5 @@
 # saved games: FREEZE (and almy.sh's EMEXIT) write them in the current directory
 *.trk
 *.TRK
+# the citation (PLAQUE) is printed into PLAQUE.TXT in the current directory
+PLAQUE.TXT

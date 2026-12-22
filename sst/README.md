@@ -55,6 +55,13 @@ galaxy, the same keys give the same hits, the same words typed to the last digit
 runs `SST.SAV` in an emulated PDP-11 under RT-11 and `sst.sh` side by side, and compares their outputs byte for
 byte.
 
+The game's FORTRAN does survive in a sibling: its RSX-11 build, from the 6600 update of 29 December 1976
+(`** U.T. "SUPER" STAR TREK **`), on the DECUS RSX SIG tape of spring 1978, with later versions of it on the
+tapes of 1979 and 1980 and in a VMS directory of 1996 -
+[ibiblio's PDP-11 archive](http://www.ibiblio.org/pub/academic/computer-science/history/pdp-11/) keeps them
+(`rsx/decus/rsx78a/311274`, `trek`). It is older than `SST.SAV` and was changed for RSX, so it cannot stand in
+for its source; the citation program below comes from it.
+
 ## Playing
 
     bash sst/sst.sh [-q] [-b BAUD]
@@ -114,9 +121,16 @@ What the original does, `sst.sh` does too, its slips included:
   Klingon, and reads the place of the enemy before the first;
 - `DEBUG` (whole word) types a word of the COMMON, and costs the plaque.
 
-What is not the original's: `FREEZE` and `FROZEN` know only `DK:` and `SY:`, the current directory; a game won at
-the Emeritus level that asks for its "Commodore Emeritus citation" chains in the original to `DK:PLAQUE.SAV`,
-a program that is not with `SST.SAV`: here it says so and ends.
+What is not the original's: `FREEZE` and `FROZEN` know only `DK:` and `SY:`, the current directory. And the
+citation: a game won well enough at the Expert or Emeritus level offers a "Commodore Emeritus citation", and
+the original prints it by chaining to `DK:PLAQUE.SAV` with the score, the Klingons killed per stardate and the
+level - a program that is not with `SST.SAV`. The RSX-11 build of 1978 has it, as a routine given the same
+three numbers in the same order, and `sst.sh` runs that one: it asks for your name and prints the citation on
+the line printer - the Enterprise drawn in E's, "STARFLEET COMMAND BESTOWS TO YOU", your name, "THE RANK OF
+"COMMODORE EMERITUS"", the date, the score - up to 114 columns wide. The printer here is the file `PLAQUE.TXT`
+in the current directory (`SST_LP=FILE` names another); a line on the terminal says where it went, and the game
+ends there, as the original did when it chained. [`tools/plaque.py`](tools/) checks it against that source and
+against a citation the routine printed in 1992.
 
 ## Tom Almy's version
 

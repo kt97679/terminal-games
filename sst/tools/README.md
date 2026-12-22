@@ -5,8 +5,8 @@ that read it and that check the bash program against the original, run in the PD
 STALK ([`../../stalk/tools/rt11play.py`](../../stalk/tools/)). Python 3.
 
 The original is not in this repository: `sh fetch.sh` says where it comes from and checks the files put in
-`orig/` (`sst.sav`, `sst.doc`) by their SHA-256. `SST_SAV=` names another copy of `sst.sav`, `SST_SH=` another
-`sst.sh`.
+`orig/` (`sst.sav`, `sst.doc`; for the citation, `plaque.ftn` and `plaque.dat` from ibiblio's PDP-11 archive) by
+their SHA-256. `SST_SAV=` names another copy of `sst.sav`, `SST_SH=` another `sst.sh`.
 
 ## Reading the program
 
@@ -34,6 +34,8 @@ software floating point too - the machine needs no floating-point hardware.
 | `bot.py` | a player of the original: it reads what the original types (the scans, the status, the questions) and answers - scans, fights, travels to the Klingons, orbits planets and mines them, docks, rests, uses the computer, plays again - with random choices; each game's lines are then typed into `sst.sh` and the outputs compared: `python3 bot.py -n 100 -s 1 -k` |
 | `fuzz.py` | random command lines, numbers and answers, out of order too: `python3 fuzz.py -n 50 -l 100` |
 | `scen.py` | games started from states set by hand: a game frozen by the original, words of its COMMON changed (the last Klingon in front of the ship, the time or the life support running out, a warp-10 trip, a base under attack, the shuttle on a planet...), thawed by both: `python3 scen.py -n 3` |
+| `plaque.py` | the citation, which `SST.SAV` leaves to a program not kept with it (`DK:PLAQUE.SAV`): `sst.sh`'s, the RSX-11 build's PLAQUE of 1978, against that routine's source (`plaque.ftn`: its constants read as the compiler read the lines, the picture line by line) and against `plaque.dat`, a page a later build of it printed in 1992, printed again from its name, date and numbers |
+| `chain.py` | the citation's start: `scen.py`'s wins at the Expert and Emeritus levels run in the original to its `.CHAIN` to `DK:PLAQUE.SAV` (what it leaves there printed: the score, the Klingons per stardate, the skill) and in `sst.sh` to its plaque, which must show them |
 | `cover.py` | which statements of `SST.SAV` a set of games runs (the threaded code's addresses mapped back to `decomp.py -r`'s statements): `python3 cover.py --scen 2 games/*.txt` |
 
 A difference is printed with the 600 bytes before it, from both programs; `bot.py`, `fuzz.py` save the lines of
@@ -68,3 +70,8 @@ Some of what made the first differences, and what `sst.sh` does about them:
   quadrant that counted one Klingon, reads the place of an enemy before the first (`KX(0)`, which is
   `QUAD(10,10)`, and `KY(0)`, which is `KX(20)`), and 10 times that overflows.
 - DEBUG's variable N is the word at DATE + 2(N - 1), for the integers and the reals alike.
+- The citation: at its `.CHAIN` the original leaves at 510-516 the score, the Klingons killed per stardate (a
+  REAL) and the skill - what the RSX-11 PLAQUE takes in `COMMON /PLAQ/ ISCORE, PERDATE, ISKILL`. `chain.py`
+  runs two hand-set wins (Expert, Emeritus) in the emulator to the `.CHAIN`, the frozen game's mark cleared,
+  and in `sst.sh` with a name typed after: the same output up to it, and the plaque shows the numbers the
+  original passes. `plaque.py` finds the routine's text in `sst.sh` and prints the 1992 page again, the same.

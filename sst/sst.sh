@@ -3817,10 +3817,69 @@ thaw() {
     PASSWD=2020${PASSWD:4}                                                        # (IHBLANK: none)
 }
 
-dmpsav() { # the "Commodore Emeritus citation": SST chains to DK:PLAQUE.SAV with the score - a program that is not
-    if ((G6634 & 255)); then pout 'SORRY--NO PLAQUE FROM FROZEN GAME!'; return; fi     # with SST.SAV
-    pout '?CHAIN TO DK:PLAQUE.SAV (THE CITATION) - NOT AVAILABLE.'
+dmpsav() { # the "Commodore Emeritus citation": the score, the Klingons killed per stardate and the skill put at
+    # 510-516, then .CHAIN to DK:PLAQUE.SAV - SST ends there (that program: PLAQUE below)
+    if ((G6634 & 255)); then pout 'SORRY--NO PLAQUE FROM FROZEN GAME!'; return; fi
+    plaque $G6754 $G6756 $G6762
     the_end
+}
+
+# ---- PLAQUE.SAV: the citation ------------------------------------------------------------------------------
+# The program SST chains to is not kept with SST.SAV. This is PLAQUE of the game's RSX-11 build on the DECUS
+# RSX SIG tape of spring 1978 ([311,274]PLAQUE.FTN - sst/tools/fetch.sh gets it), a subroutine there that is
+# given the same three values in the same order (COMMON /PLAQ/ ISCORE, PERDATE, ISKILL). It asks for the
+# captain's name and prints the citation on the line printer, LP: - here the file PLAQUE.TXT in the current
+# directory, or the file $SST_LP names. Its numbers are SST's CRAMI and CRAMF (that PLAQUE's CRAMF rounds).
+PLQ_PIC=(
+'                                                                EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE'
+'                                      EEE                      E  : :                                         :  E'
+'                                    EE   EEE                   E  : :                   NCC-1701              :  E'
+'                    EEEEEEEEEEEEEEEE        EEEEEEEEEEEEEEE    E  : :                                         : E'
+'                     E                                     E    EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE'
+'                      EEEEEEEEE               EEEEEEEEEEEEE                 E  E '
+'                               EEEEEEE   EEEEE    E          E              E  E '
+'                                      EEE           E          E            E  E '
+'                                                       E         E          E  E '
+'                                                         EEEEEEEEEEEEE      E  E '
+'                                                      EEE :           EEEEEEE  EEEEEEEE'
+'                                                    :E    :                 EEEE       E'
+'                                                   .-E   -:-----                       E'
+'                                                    :E    :                            E'
+'                                                      EE  :                    EEEEEEEE'
+'                                                       EEEEEEEEEEEEEEEEEEEEEEE   '
+)
+
+plaque() { # PLAQUE SCORE PERDATE SKILL
+    local lp=${SST_LP:-PLAQUE.TXT} name day
+    local -i n
+    emit 'ENTER NAME (UP TO 30 CHARACTERS:        '                     # (sic)
+    readline
+    name=${LINE:0:30}
+    ((n = 65 - ${#LINE} / 2, n < 1 && (n = 1)))         # the blanks before it (a DO loop: once at least)
+    printf -v day '%(%d-%b-%y)T' -1
+    if TEST=1 plaque_page "$name" $n "${day^^}" "$@" 2>/dev/null >"$lp"; then
+        pout "THE CITATION IS ON THE LINE PRINTER: $lp"
+    else
+        pout "?CANNOT PRINT THE CITATION ON $lp"
+    fi
+}
+
+plaque_page() { # the page for NAME, the blanks before it, the date, SCORE PERDATE SKILL (TEST=1: no pacing)
+    local pad
+    printf '\n\n\n\n\n'                                                     # a new page ('1'), SKIP(4)
+    printf '%s\n' "${PLQ_PIC[@]}"
+    printf '\n\n\n%s\n\n\n\n\n' '                                                       U. S. S. ENTERPRISE'
+    printf '%s\n\n' '                                  FOR DEMONSTRATING OUTSTANDING ABILITY AS A STARSHIP CAPTAIN'
+    printf '%s\n\n' '                                                STARFLEET COMMAND BESTOWS TO YOU '
+    printf '%*s%s\n\n' $2 '' "$1"
+    printf '%s\n\n' '                                                           THE RANK OF '
+    printf '%s\n\n' '                                                       "COMMODORE EMERITUS"'
+    printf -v pad '%58s' ''
+    case $6 in 4) pad+=' EXPERT ' ;; 5) pad+='EMERITUS ' ;; esac
+    printf '%sLEVEL\n\n' "$pad"
+    printf '%54sTHIS DAY OF %s\n\n' '' "$3"
+    printf '%56sYOUR SCORE:  ' ''; crami $4 0; printf '\n\n'
+    printf '%52sKLINGONS PER STARDATE:  ' ''; cramf $5 0 2; printf '\n'
 }
 
 # ---- the planets -------------------------------------------------------------------------------------------
