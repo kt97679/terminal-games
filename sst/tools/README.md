@@ -33,7 +33,7 @@ software floating point too - the machine needs no floating-point hardware.
 | `compare.py` | both on the same lines typed, their outputs compared byte for byte: `python3 compare.py -v "TOURNAMENT 1" SHORT NOVICE PW SRSCAN "PHASERS 300"` (each program in a directory of its own, for FREEZE) |
 | `bot.py` | a player of the original: it reads what the original types (the scans, the status, the questions) and answers - scans, fights, travels to the Klingons, orbits planets and mines them, docks, rests, uses the computer, plays again - with random choices; each game's lines are then typed into `sst.sh` and the outputs compared: `python3 bot.py -n 100 -s 1 -k` |
 | `fuzz.py` | random command lines, numbers and answers, out of order too: `python3 fuzz.py -n 50 -l 100` |
-| `scen.py` | games started from states set by hand: a game frozen by the original, words of its COMMON changed (the last Klingon in front of the ship, the time or the life support running out, a warp-10 trip, a base under attack, the shuttle on a planet...), thawed by both: `python3 scen.py -n 3` |
+| `scen.py` | games started from states set by hand: a game frozen by the original, words of its COMMON changed (the last Klingon in front of the ship, the time or the life support running out, a warp-10 trip, a base under attack, the shuttle on a planet...), thawed by both; or a new game typed from the start (`fresh`): `python3 scen.py -n 3`, `python3 scen.py novaring snovalucky` |
 | `plaque.py` | the citation, which `SST.SAV` leaves to a program not kept with it (`DK:PLAQUE.SAV`): `sst.sh`'s, the RSX-11 build's PLAQUE of 1978, against that routine's source (`plaque.ftn`: its constants read as the compiler read the lines, the picture line by line) and against `plaque.dat`, a page a later build of it printed in 1992, printed again from its name, date and numbers |
 | `chain.py` | the citation's start: `scen.py`'s wins at the Expert and Emeritus levels run in the original to its `.CHAIN` to `DK:PLAQUE.SAV` (what it leaves there printed: the score, the Klingons per stardate, the skill) and in `sst.sh` to its plaque, which must show them |
 | `cover.py` | which statements of `SST.SAV` a set of games runs (the threaded code's addresses mapped back to `decomp.py -r`'s statements): `python3 cover.py --scen 2 games/*.txt` |
@@ -45,11 +45,16 @@ a game that differs in `fail/`, and every bot game's in `games/`.
 
 The arithmetic: `ftest.py` 150000 random cases of each of + - * / and thousands of each function, and
 `fvec.py` 24000 of `sst.sh`'s - no difference. The games: 690 bot games of up to 800 lines (up to a hundred
-thousand bytes of output each), about 100 random scripts and 75 hand-set cases, each case played with two or three
-clocks, are the same byte for byte. `cover.py` finds a fifth of the bot games and the cases running 4420 of the
-4628 statements of `SST.SAV` (95.5%); most of the rest are rare draws (a torpedo that misfires, the death ray's
-tribbles, a supernova that destroys the last Klingons) and a few lines nothing reaches (a FINISH with no caller,
-the "CAPTAIN KIRK" soup, and the debug lines).
+thousand bytes of output each), about 100 random scripts and 127 hand-set cases, each case played with two or
+three clocks, are the same byte for byte. `cover.py` finds a fifth of the bot games and the cases running 4584 of
+the 4628 statements of `SST.SAV` (99.0%). The last 52 cases were aimed, with the RSX-11 source beside the
+decompiled code, at the 208 statements nothing had run before: the debug lines, CRAMF's negative and too-big
+numbers, a nova that destroys a planet (with the landing party on it), throws a Commander into a black hole or
+buffets the ship from four sides at once, a supernova that destroys the last Klingons, the Super-commander's
+ways to the bases, the questions of SHIELDS, WARP, MOVE AUTOMATIC, PHOTONS asked one at a time... - all the same.
+What is left: rare draws (a torpedo that misfires, the crystals lost in an escape, the death ray's tribbles,
+GOODBYE-CRUEL-WORLD), an enemy torpedo that pushes the ship into a black hole, a FINISH no routine calls (the
+"CAPTAIN KIRK" soup), and some RETURNs that the tracer does not see.
 
 Some of what made the first differences, and what `sst.sh` does about them:
 
@@ -70,6 +75,12 @@ Some of what made the first differences, and what `sst.sh` does about them:
   quadrant that counted one Klingon, reads the place of an enemy before the first (`KX(0)`, which is
   `QUAD(10,10)`, and `KY(0)`, which is `KX(20)`), and 10 times that overflows.
 - DEBUG's variable N is the word at DATE + 2(N - 1), for the integers and the reals alike.
+- The RSX-11 build's source (DECUS RSX SIG tape, spring 1978; ibiblio's PDP-11 archive) is a sibling of
+  `SST.SAV` from the same PDP-11 port: its COMMON ends as `SST.SAV`'s, ... ISCATE, CRYPROB, ICITE, IPHWHO,
+  BATX, BATY, CRACKS(12), which named the words `syms.py` had left as addresses, and most of its routines say
+  what `SST.SAV`'s do, word for word. Read beside the decompiled code it shows where a slip is the game's own:
+  NEWQUAD reads `KX(KLHERE-1)` when it makes a Commander's quadrant the Super-commander's, and SCOM's
+  `ISX.NE.BATX .AND. ISY.NE.BATY`, are in it too.
 - The citation: at its `.CHAIN` the original leaves at 510-516 the score, the Klingons killed per stardate (a
   REAL) and the skill - what the RSX-11 PLAQUE takes in `COMMON /PLAQ/ ISCORE, PERDATE, ISKILL`. `chain.py`
   runs two hand-set wins (Expert, Emeritus) in the emulator to the `.CHAIN`, the frozen game's mark cleared,

@@ -3,6 +3,9 @@
 word by word, thawed by both programs (FROZEN) and played on with the same lines; the outputs compared.
 
     scen.py [-n N] [-v] [NAME...]      each scenario N times (the clock, so the random numbers, differing)
+
+A scenario: (its start - a game START plays and the original freezes - , the words changed, the lines typed);
+the start 'fresh' is a new game, the lines typed from the beginning.
 """
 import argparse, math, os, random, struct, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -14,10 +17,6 @@ exec(open(os.path.join(HERE, 'syms.py')).read(), g)
 SYMS = {v: k for k, v in g['SYMS'].items()}
 EXT = {n: (a, sz, ds) for a, e, n, sz, ds in g['EXTENT']}
 REALS = g['REALS']
-for a, n in ((0o6574, 'IRHERE'), (0o6610, 'G6610'), (0o6614, 'G6614'), (0o6630, 'G6630'), (0o6634, 'G6634'),
-             (0o6644, 'G6644')):
-    SYMS[n] = a
-REALS |= {0o6610, 0o6630, 0o6644}
 IH = {'IHS': 0x2053, 'IHR': 0x2052, 'IHC': 0x2043, 'IHK': 0x204b, 'IHE': 0x2045, 'IHF': 0x2046, 'IHBLANK': 0x2020,
       'IHDOT': 0x202e, 'IHQUEST': 0x203f, 'IHP': 0x2050, 'IHSTAR': 0x202a, 'IHB': 0x2042, 'IHDOCKD': 0x4b44,
       'IHRED': 0x4452, 'IHGREEN': 0x5247, 'IHYELLO': 0x4c59}
@@ -145,6 +144,42 @@ def both(data, lines, t):
     return a, b
 
 
+def here(data):
+    """the GALAXY word of the ship's quadrant"""
+    return 'GALAXY(%d,%d)' % (word(data, 'QUADX'), word(data, 'QUADY'))
+
+
+def dmp(name):
+    """DEBUG's number for a word of the COMMON: the word at DATE + 2(N - 1)"""
+    return '%d' % ((addr(name)[0] - 0o3326) // 2 + 1)
+
+
+def ship_to(data, x, y):
+    sx, sy = word(data, 'SECTX'), word(data, 'SECTY')
+    return {'QUAD(%d,%d)' % (sx, sy): 'IHDOT', 'QUAD(%d,%d)' % (x, y): 'IHE', 'SECTX': x, 'SECTY': y}
+
+
+def galaxy_only(data, keep):
+    """every quadrant's Klingons and stars gone (its bases kept), but in the quadrants of keep {(x, y): word}"""
+    ch = {}
+    for i in range(1, 9):
+        for j in range(1, 9):
+            g = word(data, 'GALAXY(%d,%d)' % (i, j))
+            ch['GALAXY(%d,%d)' % (i, j)] = keep.get((i, j), (g // 10 % 10) * 10)
+    return ch
+
+
+def active(data):
+    """a game well along, the Klingons falling fast: the Super-commander goes for the bases"""
+    return {'INDATE': date(data, -15), 'KILLK': 60}
+
+
+def both_fresh(lines, t):
+    """the outputs of the original and of sst.sh on a new game: the lines typed from the start"""
+    scr = ['g %d' % t] + compare.keys(lines)
+    return compare.run_orig(scr), compare.run_sh(scr)
+
+
 START = {
     # a quadrant with enemies: tournament 1, short, expert; then moved next to them
     'fight': ['TOURNAMENT 1', 'SHORT', 'EXPERT', 'PW'],
@@ -187,13 +222,13 @@ SCEN = {
     'helpfar': ('long', {'BASEQX(1)': 8, 'BASEQY(1)': 8, 'REMBASE': 1}, ['HELP', 'SRSCAN', 'NO']),
     'destruct': ('fight', {}, ['DESTRUCT', 'PW', 'NO']),
     'destructx': ('fight', {}, ['DESTRUCT', 'XX', 'SRSCAN', 'NO']),
-    'report': ('fight', {'ICRYSTL': 1, 'G6610': 0.4, 'FUTURE(5)': 3105.0, 'BATX': 2, 'BATY': 3, 'ISATB': 1,
+    'report': ('fight', {'ICRYSTL': 1, 'CRYPROB': 0.4, 'FUTURE(5)': 3105.0, 'BATX': 2, 'BATY': 3, 'ISATB': 1,
                          'FUTURE(7)': 3106.5, 'CASUAL': 12, 'NHELP': 2}, ['REPORT', 'REQUEST', 'NO']),
-    'report2': ('fight', {'ICRYSTL': 1, 'G6610': 0.05}, ['REPORT', 'NO']),
+    'report2': ('fight', {'ICRYSTL': 1, 'CRYPROB': 0.05}, ['REPORT', 'NO']),
     'eta': ('fight', {}, ['COMPUTER', '2 3', '0.5', '8', '3', 'NO', 'COMPUTER 3 4 5 6', 'NO', '9.5', '',
                           'COMPUTER 8 8', '3200', 'COMPUTER 1 1', '0', 'NO']),
-    'crystals': ('fight', {'ICRYSTL': 1, 'ENERGY': 500.0, 'G6610': 0.05}, ['CRYSTALS', 'YES', 'SRSCAN', 'NO']),
-    'crystals2': ('fight', {'ICRYSTL': 1, 'ENERGY': 500.0, 'G6610': 0.9}, ['CRYSTALS', 'YES', 'NO']),
+    'crystals': ('fight', {'ICRYSTL': 1, 'ENERGY': 500.0, 'CRYPROB': 0.05}, ['CRYSTALS', 'YES', 'SRSCAN', 'NO']),
+    'crystals2': ('fight', {'ICRYSTL': 1, 'ENERGY': 500.0, 'CRYPROB': 0.9}, ['CRYSTALS', 'YES', 'NO']),
     'deathray': ('fight', {}, ['DEATHRAY', 'YES', 'SRSCAN', 'NO']),
     'snova': ('fight', {'FUTURE(1)': 3100.05}, ['REST 0.2', 'SRSCAN', 'STATUS', 'NO']),
     'tractor': ('fight', {'FUTURE(2)': 3100.05}, ['REST 0.5', 'SRSCAN', 'NO']),
@@ -242,7 +277,7 @@ SCEN = {
                   ['SHUTTLE', 'TRANSPORT', 'YES', 'SHUTTLE', 'NO']),
     'planetfq': ('fight', lambda d: dict(planet_here(d, 9, 9, 3, 1, 1), **{'DAMAGE(10)': -1.0, 'INORBIT': 1, 'SHIP': 'IHF'}),
                  ['SHUTTLE', 'DEATHRAY', 'NO']),
-    'planettime': ('fight', lambda d: dict(planet_here(d, 9, 9, 3, 1, 1), **{'REMRES': 0.5, 'INORBIT': 1, 'G6644': 5000.0}),
+    'planettime': ('fight', lambda d: dict(planet_here(d, 9, 9, 3, 1, 1), **{'REMRES': 0.5, 'INORBIT': 1, 'HEIGHT': 5000.0}),
                    ['SHUTTLE', 'NO', 'SHUTTLE', 'YES', 'NO']),
     'rescue': ('fight', lambda d: dict(planet_here(d, 9, 9, 3, 1, 1), **{'INORBIT': 1, 'LANDED': 1, 'ISCRAFT': 1,
                                                                        'DAMAGE(12)': 1.0}), ['SHUTTLE', 'SHUTTLE', 'NO']),
@@ -276,6 +311,100 @@ SCEN = {
                  ['REST 1', 'YES', 'REST 2', 'YES', 'REPORT', 'REST 3', 'YES', 'REPORT', 'REST 3', 'YES', 'REPORT',
                   'NO', 'NO']),
 
+    # aimed at the statements no game and no case above had run (cover.py), with the help of the RSX-11 source
+    'blank': ('fight', {}, ['  ', 'SRSCAN', 'NO']),
+    'cramf': ('fight', {'KPOWER(20)': -12.5, 'KDIST(20)': 40000.0, 'KAVGD(20)': -40000.0},
+              ['DEBUG', 'REAL', dmp('KPOWER(20)'), 'DEBUG', 'REAL', dmp('KDIST(20)'), 'DEBUG', 'REAL',
+               dmp('KAVGD(20)'), 'DEBUG', 'INTEGER', dmp('REMKL'), 'NO']),
+    'debug': ('long', lambda d: dict(enemies(d, (3, 3, 'IHC', 900), (5, 9, 'IHK', 400)), IDEBUG=1,
+                                     REMCOM=word(d, 'REMCOM') + 1, **{'FUTURE(6)': date(d, 0.05)}),
+              ['REST 0.5', 'YES', 'MOVE 0 0.1', 'PHASERS 300', 'REST 1', 'YES', 'NO']),
+    'freshdebug': ('fresh', None, ['TOURNAMENT', '5', 'SHORT', 'NOVICE', 'DEBUG', 'SRSCAN', 'REST 1', 'YES',
+                                   'MOVE 1 0', 'LRSCAN', 'MOVE 0 1', 'NO']),
+    'ramsc': ('fight', lambda d: dict(enemies(d, (10, 7, 'IHS', 300)), ISX=word(d, 'QUADX'), ISY=word(d, 'QUADY'),
+                                      NSCREM=1), ['MOVE -0.2 0', 'SRSCAN', 'NO']),
+    'ramlast': ('fight', lambda d: dict(enemies(d, (10, 6, 'IHK', 300)), REMKL=1, REMCOM=0, NSCREM=0),
+                ['MOVE -0.3 0', 'NO', 'NO']),
+    'tractor0': ('fight', lambda d: {'FUTURE(2)': date(d, 0.05), 'REMCOM': 0}, ['REST 0.5', 'REPORT', 'NO']),
+    'baseatk': ('long', lambda d: dict(enemies(d), ISATB=1, **{'CX(1)': 5, 'CY(1)': 6, 'FUTURE(4)': date(d, 0.05),
+                                                              'FUTURE(7)': date(d, 3.0)}),
+                ['REST 0.5', 'REPORT', 'NO']),
+    'scatknobase': ('long', lambda d: dict(enemies(d), ISATB=2, ISX=3, ISY=2, **{'FUTURE(7)': date(d, 0.05)}),
+                    ['REST 0.5', 'REPORT', 'NO']),
+    'basekillsn': ('fight', lambda d: dict(base_here(d, 3, 3), **{'CX(1)': 6, 'CY(1)': 2, 'BATX': 6, 'BATY': 2,
+                                                                   'FUTURE(5)': date(d, 0.05), 'STARCH(6,2)': 1005}),
+                   ['REST 0.3', 'CHART', 'NO']),
+    'scnobase': ('long', lambda d: dict(enemies(d), REMBASE=0, **{'FUTURE(6)': date(d, 0.05)}), ['REST 0.5', 'NO']),
+    'scatbase': ('long', lambda d: dict(enemies(d), **active(d), ISX=5, ISY=5, BATX=8, BATY=2,
+                                        **{'FUTURE(6)': date(d, 0.05), 'FUTURE(5)': date(d, 2.0)}),
+                 ['REST 0.5', 'REPORT', 'NO']),
+    'scatbaseradio': ('long', lambda d: dict(enemies(d), **active(d), ISX=5, ISY=5, BATX=8, BATY=2,
+                                             **{'FUTURE(6)': date(d, 0.05), 'FUTURE(5)': date(d, 2.0), 'DAMAGE(9)': 1.0}),
+                      ['REST 0.5', 'NO']),
+    'scnotarget': ('long', lambda d: dict(enemies(d), **active(d), REMBASE=1, **{'BASEQX(1)': 3, 'BASEQY(1)': 8,
+                                                                                 'FUTURE(6)': date(d, 0.05)}),
+                   ['REST 0.5', 'NO']),
+    'sccombase': ('long', lambda d: dict(enemies(d), **active(d), REMBASE=1, **{'BASEQX(1)': 7, 'BASEQY(1)': 5,
+                                                                                'CX(1)': 7, 'CY(1)': 5,
+                                                                                'FUTURE(6)': date(d, 0.05)}),
+                  ['REST 0.5', 'NO']),
+    'scthrough': ('long', lambda d: dict(enemies(d), **active(d), ISX=2, ISY=8, REMBASE=1,
+                                         **{'BASEQX(1)': 4, 'BASEQY(1)': 8, 'FUTURE(6)': date(d, 0.05)}),
+                  ['REST 0.5', 'NO']),
+    'movcomdock': ('fight', lambda d: dict(base_here(d, 9, 8), **enemies(d, (3, 3, 'IHC', 900)), CONDIT='IHDOCKD',
+                                           REMCOM=word(d, 'REMCOM') + 1), ['REST 0.5', 'YES', 'NO']),
+    'novaplanet2': ('fight', lambda d: dict(planet_here(d, 6, 8), **{'QUAD(7,8)': 'IHSTAR'}),
+                    ['PHOTONS 1 7 8', 'SRSCAN', 'PLANETS', 'NO']),
+    'novaplanetland': ('fight', lambda d: dict(planet_here(d, 6, 8), LANDED=1, **{'QUAD(7,8)': 'IHSTAR'}),
+                       ['PHOTONS 1 7 8', 'NO']),
+    'novahole2': ('fight', lambda d: dict(enemies(d, (6, 3, 'IHC', 900)), REMCOM=word(d, 'REMCOM') + 1,
+                                          **{'QUAD(6,4)': 'IHSTAR', 'QUAD(6,2)': 'IHBLANK'}),
+                  ['PHOTONS 1 6 4', 'SRSCAN', 'NO']),
+    'novaring': ('fight', lambda d: dict(ship_to(d, 5, 5), SHLDUP=1, SHIELD=9000.0,
+                                         **{'QUAD(4,5)': 'IHSTAR', 'QUAD(5,6)': 'IHSTAR', 'QUAD(6,5)': 'IHSTAR',
+                                            'QUAD(5,4)': 'IHSTAR'}),
+                 ['PHOTONS 1 4 5', 'SRSCAN', 'NO']),
+    'snovalucky': ('fight', lambda d: dict(galaxy_only(d, {(2, 7): 201}), REMKL=2, REMCOM=0, NSCREM=0, INSTAR=1,
+                                           **{'FUTURE(1)': date(d, 0.05)}), ['REST 0.2', 'NO', 'NO']),
+    'snovahere': ('fight', lambda d: dict(galaxy_only(d, {(word(d, 'QUADX'), word(d, 'QUADY')): word(d, here(d))}),
+                                          JUSTIN=0, INSTAR=word(d, here(d)) % 10, **{'FUTURE(1)': date(d, 0.05)}),
+                  ['REST 0.2', 'NO', 'NO']),
+    'helpnobase': ('fight', {'REMBASE': 0}, ['HELP', 'NO']),
+    'helpland': ('fight', {'LANDED': 1}, ['HELP', 'NO']),
+    'helpcraft': ('fight', {'ISCRAFT': 0}, ['HELP', 'NO']),
+    'shields': ('fight', {'SHLDUP': 1}, ['SHIELDS', 'NO', 'YES', 'SHIELDS FOO', 'NO', 'NO', 'SHIELDS', 'YES', 'NO']),
+    'srsupport': ('fight', {'DAMAGE(5)': 2.0, 'CONDIT': 'IHDOCKD'}, ['SRSCAN', 'STATUS', 'NO']),
+    'srchart': ('fight', {}, ['SRSCAN CHART', 'NO', 'SRSCAN NO', 'SRSCAN YES CHART', 'NO']),
+    'atoverwin': ('fight', lambda d: {here(d): 1000, 'REMKL': 0}, ['REST 0.1', 'NO', 'NO']),
+    'destructcomp': ('fight', {'DAMAGE(11)': 2.0}, ['DESTRUCT', 'NO']),
+    'chartsn': ('fight', {'STARCH(1,1)': 1005, 'STARCH(2,3)': 1012}, ['CHART', 'NO']),
+    'dockorbit': ('fight', {'INORBIT': 1}, ['DOCK', 'NO']),
+    'getcd': ('fight', {}, ['MOVE A', '5 5', 'MOVE A', 'X', 'MOVE A', '', '6 3 5 5', 'NO']),
+    'setwarp': ('fight', {}, ['WARP', '5', 'WARP X', 'WARP 0.5', 'WARP 11', 'WARP', '', '7', 'NO']),
+    'etadate': ('fight', {}, ['COMPUTER 3 3', '3105', 'NO', 'NO']),
+    'phasno': ('fight', lambda d: enemies(d, (3, 3, 'IHK', 300), (5, 9, 'IHK', 300)),
+               ['PHASERS NO AUTO 300', 'PHASERS MANUAL 100 200 NO', 'PHASERS 0', 'NO']),
+    'phasup': ('fight', lambda d: dict(enemies(d, (3, 3, 'IHK', 300)), SHLDUP=1), ['PHASERS 0', 'PHASERS -5', 'NO']),
+    'phasman': ('fight', lambda d: dict(enemies(d, (3, 3, 'IHK', 300), (5, 9, 'IHK', 300)), SHLDUP=1),
+                ['PHASERS MANUAL 100 200 NO', 'NO']),
+    'phassmall': ('fight', lambda d: enemies(d, (1, 1, 'IHK', 300)), ['PHASERS MANUAL 0.004', 'NO']),
+    'attackshield': ('fight', lambda d: dict(enemies(d, (3, 3, 'IHK', 600), (5, 9, 'IHK', 600), (2, 2, 'IHC', 1200)),
+                                             SHLDUP=1, SHIELD=3.0, REMCOM=word(d, 'REMCOM') + 1),
+                     ['REST 0.2', 'YES', 'REST 0.2', 'YES', 'NO']),
+    'photons4': ('fight', lambda d: enemies(d, (3, 3, 'IHK', 300), (5, 9, 'IHK', 300)), ['PHOTONS 4', '2', '3 3', '5 9', 'NO']),
+    'photonscopy': ('fight', lambda d: enemies(d, (3, 3, 'IHK', 300), (5, 9, 'IHK', 300)), ['PHOTONS 3 3 3', 'NO']),
+    'photonsask': ('fight', lambda d: enemies(d, (3, 3, 'IHK', 300), (5, 9, 'IHK', 300)), ['PHOTONS 2', '3 3', '5 9', 'NO']),
+    'torpplanetland': ('fight', lambda d: dict(planet_here(d, 4, 4), LANDED=1), ['PHOTONS 1 4 4', 'NO']),
+    'torpbasesn': ('fight', lambda d: dict(base_here(d, 3, 3), **{'STARCH(6,2)': -1}), ['PHOTONS 1 3 3', 'NO']),
+    'thing': ('fight', lambda d: {'THINGX': word(d, 'QUADX'), 'THINGY': word(d, 'QUADY') + 1}, ['MOVE 1 0', 'SRSCAN', 'NO']),
+    'thingdam': ('fight', lambda d: {'THINGX': word(d, 'QUADX'), 'THINGY': word(d, 'QUADY') + 1, 'DAMAGE(1)': 1.0},
+                 ['MOVE 1 0', 'NO']),
+    'noplanet': ('fight', lambda d: {'NEWSTUF(%d,%d)' % (word(d, 'QUADX'), word(d, 'QUADY') + 1): 1}, ['MOVE 1 0', 'NO']),
+    'orbitwarp': ('fight', lambda d: dict(planet_here(d, 9, 9, 3, 1, 1), **{'DAMAGE(6)': 2.0}), ['ORBIT', 'NO']),
+    'shuttletime': ('fight', lambda d: dict(planet_here(d, 9, 9, 3, 1, 1), INORBIT=1, REMTIME=0.001, HEIGHT=5000.0),
+                    ['SHUTTLE', 'NO', 'NO']),
+    'transdam': ('fight', lambda d: dict(planet_here(d, 9, 9, 3, 1, 1), INORBIT=1, **{'DAMAGE(12)': 1.0}),
+                 ['TRANSPORT', 'NO']),
 }
 
 
@@ -289,11 +418,12 @@ def main():
     nd = 0
     for name in a.names or SCEN:
         st, ch, lines = SCEN[name]
-        if st not in starts: starts[st] = freeze(START[st])
-        data = patch(starts[st], ch(starts[st]) if callable(ch) else ch)
+        if st != 'fresh':
+            if st not in starts: starts[st] = freeze(START[st])
+            data = patch(starts[st], ch(starts[st]) if callable(ch) else ch)
         for k in range(a.n):
             t = 65536 * 7 + 1234 + 977 * k
-            o, s = both(data, lines, t)
+            o, s = both_fresh(lines, t) if st == 'fresh' else both(data, lines, t)
             d = compare.first_diff(o, s)
             if d < 0:
                 print('%s/%d same (%d bytes)' % (name, k, len(o)))

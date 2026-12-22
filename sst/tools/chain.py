@@ -2,7 +2,7 @@
 """chain.py - the citation's start: SST.SAV to its .CHAIN to DK:PLAQUE.SAV, and sst.sh to its PLAQUE.
 
 The scenarios of scen.py start from a thawed game, and neither program gives a plaque for a thawed game (the
-mark G6634, set by CHOOSE's FROZEN). Here the original's is cleared at each key it reads, and sst.sh runs from
+mark NOPLAQ at 6634, set by CHOOSE's FROZEN). Here the original's is cleared at each key it reads, and sst.sh runs from
 a copy that does not set it; so both go on to the citation. The original is stopped at its .CHAIN (EMT 374,
 code 10): what it leaves for PLAQUE.SAV at 500-522 is printed - the program's name in RAD50, the score, the
 Klingons killed per stardate (a REAL), the skill. sst.sh is typed the same lines and a name: its output must be
@@ -65,7 +65,7 @@ def bash(data, lines, t, sh):
 
 def main(names):
     src = open(compare.SH).read()
-    mark = "            G6634=-1\n            return 1\n"
+    mark = "            NOPLAQ=-1\n            return 1\n"
     if src.count(mark) != 1: sys.exit('chain.py: the FROZEN branch of CHOOSE is not where it was')
     bad = 0
     with tempfile.NamedTemporaryFile('w', suffix='.sh') as f:

@@ -59,8 +59,13 @@ The game's FORTRAN does survive in a sibling: its RSX-11 build, from the 6600 up
 (`** U.T. "SUPER" STAR TREK **`), on the DECUS RSX SIG tape of spring 1978, with later versions of it on the
 tapes of 1979 and 1980 and in a VMS directory of 1996 -
 [ibiblio's PDP-11 archive](http://www.ibiblio.org/pub/academic/computer-science/history/pdp-11/) keeps them
-(`rsx/decus/rsx78a/311274`, `trek`). It is older than `SST.SAV` and was changed for RSX, so it cannot stand in
-for its source; the citation program below comes from it.
+(`rsx/decus/rsx78a/311274`, `trek`). Its game is older than `SST.SAV`'s and was changed for RSX (a Tholian,
+the line printer), so it cannot stand in for that program's source; but it comes from the same PDP-11 port -
+its COMMON ends as `SST.SAV`'s does, not as the CDC one - and most of its routines are the same statements
+with the same words. It names what the CDC listing left without a name (the crystals' CRYPROB, the citation's
+ICITE and /PLAQ/, HELP's SHUTUP, the orbit's HEIGHT, MOVCOM's KRAWLX and KRAWLY), it shows which of the
+original's slips are the game's own (below), it helped aim the hand-set games at the statements nothing had
+run, and the citation program below comes from it.
 
 ## Playing
 
@@ -101,10 +106,12 @@ the original's own: one frozen here thaws in `SST.SAV` and the other way round.
 It is meant to be the same program, and where it is not, that is a bug. The checks of [`tools/`](tools/)
 compare whole games: some 700 games played by a bot that reads what the original types and answers like a
 player (scanning, fighting, travelling to the Klingons, using planets, bases, the computer; several games in a
-row), random command sequences, and games started from states set by hand (a frozen game whose words were
+row), random command sequences, and 127 games started from states set by hand (a frozen game whose words were
 changed: the last Klingon in front of you, the time running out, the life support failing, a warp-10 move, a
-supernova in the quadrant with the landing party down) - all byte for byte; together they run 95% of the
-original's statements.
+supernova in the quadrant with the landing party down, a ring of stars going nova around the ship) - all byte
+for byte; together they run 99% of the original's statements. What none runs is a few draws of the random
+numbers (a torpedo that misfires, the death ray's tribbles), an ending no routine asks for, and a few lines
+like them.
 
 What the original does, `sst.sh` does too, its slips included:
 
@@ -118,7 +125,9 @@ What the original does, `sst.sh` does too, its slips included:
   reads before it sets it;
 - the FORTRAN runtime's errors: `?ERR 1 INTEGER OVERFLOW` and the routines it happened in, and the end of the
   program - the game meets one when the Super-commander and a Commander are in a quadrant that counts one
-  Klingon, and reads the place of the enemy before the first;
+  Klingon, and reads the place of the enemy before the first (the RSX source reads it too: `KX(KLHERE-1)`);
+- the Super-commander attacks a base it reaches only if neither its row nor its column is that of the base a
+  Commander is attacking (`ISX.NE.BATX .AND. ISY.NE.BATY`, in the RSX source too);
 - `DEBUG` (whole word) types a word of the COMMON, and costs the plaque.
 
 What is not the original's: `FREEZE` and `FROZEN` know only `DK:` and `SY:`, the current directory. And the

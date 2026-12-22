@@ -674,6 +674,11 @@ expran() { # F = EXPRAN(A): -A * ALOG(RAND() + 1E-7)
 # The program's COMMON (address 2412 on): its names are those of the CDC source where the two agree; REALs hold
 # their bits (see above), arrays are indexed from 1 as in the FORTRAN, two-dimensional ones by I + 8 * J (the
 # galaxy's 8 x 8: GALAXY, NEWSTUF, STARCH) or I + 10 * J (QUAD, the quadrant's 10 x 10 sectors); I is the row.
+# Its end, from NENHERE on, is laid out as the RSX-11 build's COMMON of 1978 and not as the CDC one: ... ISCATE,
+# CRYPROB, ICITE, (IPHWHO there; here DEBUG's switch, IDEBUG), BATX, BATY, CRACKS(12) - twelve REALs that each
+# routine names for itself (EQUIVALENCE): HIT is CRACKS(1), SHUTUP CRACKS(2) (HELP's, NEWQAD's, as there),
+# NOPLAQ CRACKS(3) (no plaque: the game was frozen, or DEBUG used), ATTACKED CRACKS(4), HEIGHT CRACKS(5)
+# (PLANET's orbit). NOPLAQ, ATTACKED and IDEBUG are this program's names; the others are the RSX source's.
 # /HOLLER/: the characters of the sectors and the scanner's kinds of items, as the words they are (two bytes).
 declare -i IHEOL=0x4c45 IHREAL=0x4552 IHALPHA=0x4c41 IHS=0x2053 IHR=0x2052 IHC=0x2043 IHK=0x204b
 declare -i IHGREEN=0x5247 IHRED=0x4452 IHYELLO=0x4c59 IHDOCKD=0x4b44 IHE=0x2045 IHF=0x2046 IHBLANK=0x2020
@@ -689,8 +694,12 @@ declare -i ENERGY=0 SHIELD=0 SHLDUP=0 CONDIT=0 TORPS=0 SHIP=0 QUADX=0 QUADY=0 SE
 declare -i LSUPRES=0 LENGTH=0 SKILL=0 DIST=0 DIREC=0 TIME=0 BASEX=0 BASEY=0 DOCKFAC=0 KLHERE=0 COMHERE=0
 declare -i CASUAL=0 NHELP=0 NKINKS=0 IDIDIT=0 GAMEWON=0 ALIVE=0 JUSTIN=0 RESTING=0 ALLDONE=0 DAMFAC=0 SHLDCHG=0
 declare -i THINGX=0 THINGY=0 NDEVICE=0 PLANETX=0 PLANETY=0 INORBIT=0 LANDED=0 IPLANET=0 IMINE=0 INPLAN=0
-declare -i NENHERE=0 ISHERE=0 NEUTZ=0 IRHERE=0 ICRAFT=0 IENTESC=0 ISCRAFT=0 ISATB=0 ISCATE=0 G6610=0 G6614=0
-declare -i IDEBUG=0 BATX=0 BATY=0 HIT=0 G6630=0 G6634=0 ATTACKED=0 G6644=0 G6752=0 G6754=0 G6756=0
+declare -i NENHERE=0 ISHERE=0 NEUTZ=0 IRHERE=0 ICRAFT=0 IENTESC=0 ISCRAFT=0 ISATB=0 ISCATE=0 CRYPROB=0 ICITE=0
+declare -i IDEBUG=0 BATX=0 BATY=0 HIT=0 SHUTUP=0 NOPLAQ=0 ATTACKED=0 HEIGHT=0
+# After the COMMON and /HOLLER/: IFINSH, the FINISH that HELP or ABANDN leave for the main program to call (the
+# RSX build calls FINISH from them; the name is this program's), then /PLAQ/ ISCORE, PERDATE, ISKILL (SCORE
+# sets them; the citation is given them) and MOVCOM's KRAWLX, KRAWLY (below).
+declare -i IFINSH=0 ISCORE=0 PERDATE=0
 PASSWD=0000000000000000
 DEVICE=(_ 'S. R. SENSORS' 'L. R. SENSORS' 'PHASERS' 'PHOTON TUBES' 'LIFE SUPPORT' 'WARP ENGINES'
         'IMPULSE ENGINES' 'SHIELDS' 'SUBSPACE RADIO' 'SHUTTLE CRAFT' 'COMPUTER' 'TRANSPORTER' 'SHIELD CONTROL')
@@ -710,10 +719,10 @@ main_program() {
     prelim
     while :; do
         setup
-        G6614=0
+        ICITE=0
         commands
         skip 2; stars; skip 1
-        ((G6614)) && dmpsav
+        ((ICITE)) && dmpsav
         emit 'DO YOU WANT TO PLAY AGAIN'
         ja || break
     done
@@ -787,9 +796,9 @@ commands() { # the commands until the game is over (010500-013052)
                 pout '   PLANETS   REQUEST   DEATHRAY  FREEZE'
                 pout '   COMPUTER  COMMANDS'
                 continue ;;
-            25) help_; ((G6752)) && finish $G6752; continue ;;
+            25) help_; ((IFINSH)) && finish $IFINSH; continue ;;
             26) scan 1; return ;;
-            27) abandn; ((G6752)) && finish $G6752; continue ;;
+            27) abandn; ((IFINSH)) && finish $IFINSH; continue ;;
             28) dstrct 0; continue ;;
             29) freeze; scan 1; continue ;;
             30) planet 8; ((IDIDIT)) || continue ;;
@@ -826,8 +835,8 @@ prelim() { # PRELIM (ov6 116422)
 choose() { # CHOOSE (ov9 106144): the kind of game, its length, the level, the password; 1 (false) if a frozen
     local -i r                                                       # game was taken up
     ovl2 9
-    G6634=0 SKILL=0 LENGTH=0
-    CWX[1098]=0                                                       # (G6634 = 0.0: the word after it too, 6636)
+    NOPLAQ=0 SKILL=0 LENGTH=0
+    CWX[1098]=0                                                       # (NOPLAQ = 0.0: the word after it too, 6636)
     while :; do                                                       # 107152
         pout 'WOULD YOU LIKE A REGULAR, TOURNAMENT, OR FROZEN GAME? '
         scan
@@ -850,7 +859,7 @@ choose() { # CHOOSE (ov9 106144): the kind of game, its length, the level, the p
             if [[ $PASSWD == 2020* ]]; then continue; fi               # (none: asked again)
             pout 'FROZEN GAME--CANNOT PRODUCE PLAQUE!'
             gtim; SEED=I
-            G6634=-1
+            NOPLAQ=-1
             return 1
         fi
         scan 1
@@ -909,7 +918,7 @@ setup() { # SETUP (ov2 075434): a new galaxy
     iran10; SECTX=I1 SECTY=I2
     INTORPS=10 TORPS=10 WARPFAC=0x41a00000 WFACSQ=0x42c80000
     for ((i = 1; i <= NDEVICE; i++)); do DAMAGE[i]=0; done
-    G6630=0 BATX=0 BATY=0
+    SHUTUP=0 BATX=0 BATY=0
     rnd; fmul $F 0x42f80000; fadd $F 0x42a00000; fifix $F
     ffloat $((I * 100)); INDATE=F DATE=F
     KILLK=0 KILLC=0 NKINKS=0 NHELP=0 RESTING=0 CASUAL=0 NROMKL=0 ISATB=0 ISCATE=0 IMINE=0 ICRYSTL=0 ICRAFT=0
@@ -1105,7 +1114,7 @@ newqad() { # NEWQAD (ov8 113440): the quadrant entered
         fi
         NEUTZ=1
     fi
-    ((G6630)) && return
+    ((SHUTUP)) && return
     if ((THINGX == QUADX && THINGY == QUADY)); then                      # the thing
         dropin $IHQUEST
         THINGX=0 THINGY=0
@@ -2736,7 +2745,8 @@ sheild_transfer() { # 074330
 
 # ---- the enemies move; the events --------------------------------------------------------------------------
 hipos() { (( $1 >> 16 && !($1 >> 31) )); }   # HI(X) .GT. 0: the REAL's high word, as a signed word, above 0
-declare -i G6762=18720 G6764=1 G6766=1                    # MOVCOM's sidesteps (+1 or -1 each), kept from move to move
+declare -i ISKILL=18720                       # (/PLAQ/'s; the image's word until SCORE sets it)
+declare -i KRAWLX=1 KRAWLY=1                   # MOVCOM's sidesteps (+1 or -1 each), kept from move to move
 # MOVCOM's distance (L106414) of the enemy that moves: an enemy that flees has none set, and the "ADVANCES" or
 # "RETREATS" compares with the last one - or, ov8 having been read in afresh, with what the image holds.
 declare -i MV_DIST=0x47f44b80
@@ -2818,20 +2828,20 @@ movcom() { # MOVCOM (ov8 106144): the Commander and the Super-commander here mov
                             elif ((QUAD[nx + 10 * ny] == IHDOT)); then st=7
                             else st=1
                             fi ;;
-                        1)  if ((my == G6766 || mx == 0)); then st=3; continue; fi      # 111010: sidestep in y
-                            ny=G6766+ly ret=2
+                        1)  if ((my == KRAWLY || mx == 0)); then st=3; continue; fi      # 111010: sidestep in y
+                            ny=KRAWLY+ly ret=2
                             if ((ny <= 0 || ny > 10 || nx <= 0 || nx > 10)); then ((mot < 0)) && st=8 || st=2
                             elif ((QUAD[nx + 10 * ny] == IHDOT)); then st=7
                             else st=2
                             fi ;;
-                        2)  G6766=-G6766; st=3 ;;                                       # 111214
-                        3)  if ((mx == G6764 || my == 0)); then break; fi               # 111220: sidestep in x
-                            nx=G6764+lx ret=4
+                        2)  KRAWLY=-KRAWLY; st=3 ;;                                       # 111214
+                        3)  if ((mx == KRAWLX || my == 0)); then break; fi               # 111220: sidestep in x
+                            nx=KRAWLX+lx ret=4
                             if ((nx <= 0 || nx > 10 || ny <= 0 || ny > 10)); then ((mot < 0)) && st=8 || st=4
                             elif ((QUAD[nx + 10 * ny] == IHDOT)); then st=7
                             else st=4
                             fi ;;
-                        4)  G6764=-G6764; break ;;                                      # 111424
+                        4)  KRAWLX=-KRAWLX; break ;;                                      # 111424
                         7)  lx=nx ly=ny; break ;;                                       # 111434
                         8)  qx=$(((9 + nx) / 10 + QUADX - 1)) qy=$(((9 + ny) / 10 + QUADY - 1))   # 111454: out?
                             st=$ret
@@ -3261,7 +3271,7 @@ finish() { # FINISH WHY (ov7 106144): the game is over
                         skip 1
                         emit 'DO YOU WANT YOUR "COMMODORE EMERITUS CITATION" PRINTED?'
                         scan 1
-                        ja && G6614=1
+                        ja && ICITE=1
                     fi
                 fi
             fi
@@ -3375,21 +3385,21 @@ finish() { # FINISH WHY (ov7 106144): the game is over
 }
 
 score() { # SCORE (ov7 120342)
-    local -i t iscore iwon=0 klship=0 idied=0 s
+    local -i t ithperd iwon=0 klship=0 idied=0 s
     ovl2 7
-    G6762=SKILL
+    ISKILL=SKILL
     fsub $DATE $INDATE; t=F
     if fcmp $t 0; ((C == 0 || REMKL != 0)); then famax1 $t 0x41a00000; t=F; fi
-    ffloat $((KILLK + KILLC + NSCKILL)); fdiv $F $t; G6756=F
-    fmul $G6756 0x44fa0000; fadd $F 0x40000000; fifix $F; iscore=I
+    ffloat $((KILLK + KILLC + NSCKILL)); fdiv $F $t; PERDATE=F
+    fmul $PERDATE 0x44fa0000; fadd $F 0x40000000; fifix $F; ithperd=I
     if ((GAMEWON)); then ffloat $SKILL; fmul $F 0x43c80000; fifix $F; iwon=I; fi
     ((SHIP == IHE)) && klship=0
     ((SHIP == IHF)) && klship=1
     ((SHIP == 0)) && klship=2
     ((ALIVE)) || idied=200
     ((GAMEWON)) || NROMREM=0
-    ((s = 10 * KILLK + KILLC * 50 + iscore + iwon - idied - BASEKL * 100 - klship * 100 - NHELP * 45 - 5 * STARKL
-      - CASUAL + 20 * NROMKL + NSCKILL * 200 - 10 * NPLANKL + NROMREM, G6754 = ((s & 0xffff) ^ 0x8000) - 0x8000))
+    ((s = 10 * KILLK + KILLC * 50 + ithperd + iwon - idied - BASEKL * 100 - klship * 100 - NHELP * 45 - 5 * STARKL
+      - CASUAL + 20 * NROMKL + NSCKILL * 200 - 10 * NPLANKL + NROMREM, ISCORE = ((s & 0xffff) ^ 0x8000) - 0x8000))
     skip 2
     pout 'YOUR SCORE--'
     skip 1
@@ -3398,7 +3408,7 @@ score() { # SCORE (ov7 120342)
     if ((KILLK)); then crami $KILLK 6; emit ' ORDINARY KLINGONS DESTROYED       '; crami $((10 * KILLK)) 10; pout ''; fi
     if ((KILLC)); then crami $KILLC 6; emit ' KLINGON COMMANDERS DESTROYED      '; crami $((KILLC * 50)) 10; pout ''; fi
     if ((NSCKILL)); then crami $NSCKILL 6; emit ' SUPER-COMMANDER DESTROYED         '; crami 200 10; pout ''; fi
-    if ((iscore)); then cramf $G6756 6 2; emit ' KLINGONS PER STARDATE             '; crami $iscore 10; pout ''; fi
+    if ((ithperd)); then cramf $PERDATE 6 2; emit ' KLINGONS PER STARDATE             '; crami $ithperd 10; pout ''; fi
     if ((STARKL)); then crami $STARKL 6; emit ' STARS DESTROYED BY YOUR ACTION    '; crami $((STARKL * -5)) 10; pout ''; fi
     if ((NPLANKL)); then crami $NPLANKL 6; emit ' PLANETS DESTROYED BY YOUR ACTION  '; crami $((NPLANKL * -10)) 10; pout ''; fi
     if ((BASEKL)); then crami $BASEKL 6; emit ' BASES DESTROYED BY YOUR ACTION    '; crami $((BASEKL * -100)) 10; pout ''; fi
@@ -3416,7 +3426,7 @@ score() { # SCORE (ov7 120342)
         emit '          '; crami $iwon 10; pout ''
     fi
     pout ''
-    emit 'TOTAL SCORE                              '; crami $G6754 10; pout ''
+    emit 'TOTAL SCORE                              '; crami $ISCORE 10; pout ''
 }
 
 # ---- reports, the computer ---------------------------------------------------------------------------------
@@ -3456,10 +3466,10 @@ report() { # REPORT K (ov9 111350): the state of the game (K 1: with the passwor
     if ((CASUAL)); then crami $CASUAL 0; pout ' CASUALTIES SUFFERED SO FAR.'; fi
     if ((NHELP)); then emit 'THERE WERE '; crami $NHELP 0; pout ' CALLS FOR HELP.'; fi
     if ((ICRYSTL)); then
-        if ! fgt $G6610 0x3e4ccccd; then pout 'DILITHIUM CRYSTALS ABOARD SHIP...NOT YET USED.'
+        if ! fgt $CRYPROB 0x3e4ccccd; then pout 'DILITHIUM CRYSTALS ABOARD SHIP...NOT YET USED.'
         else
             n=0 x=0x3e4ccccd
-            while fgt $G6610 $x; do fadd $x $x; x=F; ((n++)); done
+            while fgt $CRYPROB $x; do fadd $x $x; x=F; ((n++)); done
             emit 'DILITHIUM CRYSTALS HAVE BEEN USED '; crami $n 2; pout ' TIMES.'
         fi
     fi
@@ -3581,7 +3591,7 @@ eta() { # ETA (ov9 114302): the computer's travel times
 help_() { # HELP (ov3 67022): a call to a starbase
     local -i i k d p x y att
     ovl 3
-    G6752=0
+    IFINSH=0
     scan 1
     if ((CONDIT == IHDOCKD)); then pout 'LT. UHURA-  "BUT CAPTAIN, WE'"'"'RE ALREADY DOCKED."'; return; fi
     if fcmp ${DAMAGE[9]} 0; ((C)); then pout 'SUBSPACE RADIO DAMAGED.'; return; fi
@@ -3600,9 +3610,9 @@ help_() { # HELP (ov3 67022): a call to a starbase
             ((++i <= REMBASE)) || break
         done
         QUADX=BASEQX[HB_BASE] QUADY=BASEQY[HB_BASE]
-        G6630=F_ONE
+        SHUTUP=F_ONE
         newqad
-        G6630=0
+        SHUTUP=0
     fi
     ((QUAD[SECTX + 10 * SECTY] = IHDOT))                                               # 070676
     emit 'STARBASE IN'; cramlc 1 $QUADX $QUADY; emit ' RESPONDS--'; crmshp; pout ' DEMATERIALIZES.'
@@ -3632,14 +3642,14 @@ help_() { # HELP (ov3 67022): a call to a starbase
         fi
         pout 'FAILS.'
     done
-    G6752=11
+    IFINSH=11
 }
 declare -i HB_BASE=0   # HELP's nearest base (L70002): a static, as the FORTRAN's
 
 abandn() { # ABANDN (ov3 64006): abandon ship
     local -i i x
     ovl 3
-    G6752=0
+    IFINSH=0
     scan 1
     if ((CONDIT == IHDOCKD)); then
         if ((SHIP != IHE)); then pout 'YOU CANNOT ABANDON YE FAERIE QUEENE.'; return; fi
@@ -3660,7 +3670,7 @@ abandn() { # ABANDN (ov3 64006): abandon ship
         pout 'CAPTAIN AND CREW ESCAPE IN SHUTTLE CRAFT.'
         pout "REMAINDER OF SHIP'S COMPLEMENT BEAM DOWN"
         pout 'TO NEAREST HABITABLE PLANET.'
-        if ((REMBASE == 0)); then G6752=9; return; fi
+        if ((REMBASE == 0)); then IFINSH=9; return; fi
         skip 1
         ICRYSTL=0
         pout 'YOU ARE CAPTURED BY KLINGONS AND RELEASED TO'
@@ -3747,8 +3757,8 @@ dstrct() { # DSTRCT K (ov5 103302): the self-destruct (K 1: at once)
 dmpcom() { # DMPCOM (ov6 120702): the DEBUG command - a word of the COMMON (a word outside it reads as 0)
     local -i real n a
     ovl2 6
-    ((G6634)) || pout 'HA..HA..NO PLAQUE FOR YOU!'
-    G6634=-1
+    ((NOPLAQ)) || pout 'HA..HA..NO PLAQUE FOR YOU!'
+    NOPLAQ=-1
     while :; do
         scan
         ((KEY == IHALPHA)) && break
@@ -3819,8 +3829,8 @@ thaw() {
 
 dmpsav() { # the "Commodore Emeritus citation": the score, the Klingons killed per stardate and the skill put at
     # 510-516, then .CHAIN to DK:PLAQUE.SAV - SST ends there (that program: PLAQUE below)
-    if ((G6634 & 255)); then pout 'SORRY--NO PLAQUE FROM FROZEN GAME!'; return; fi
-    plaque $G6754 $G6756 $G6762
+    if ((NOPLAQ & 255)); then pout 'SORRY--NO PLAQUE FROM FROZEN GAME!'; return; fi
+    plaque $ISCORE $PERDATE $ISKILL
     the_end
 }
 
@@ -3953,8 +3963,8 @@ planet() {
                 newcnd
                 nxt=orbit2 st=pass ;;
             orbit2) emit '  ALTITUDE '                                                      # 076046
-                rnd; fmul $F 0x46e10000; fadd $F 0x45af0000; G6644=F
-                cramf $G6644 0 2
+                rnd; fmul $F 0x46e10000; fadd $F 0x45af0000; HEIGHT=F
+                cramf $HEIGHT 0 2
                 pout ' KILOMETERS."'
                 INORBIT=1
                 st=end ;;
@@ -4014,7 +4024,7 @@ planet() {
                 pout 'TRANSPORT COMPLETE.'
                 ((LANDED = -LANDED))
                 ((LANDED != 1 && IMINE == 1)) && ICRYSTL=1
-                ((LANDED != 1 && IMINE == 1)) && G6610=0x3e4ccccd
+                ((LANDED != 1 && IMINE == 1)) && CRYPROB=0x3e4ccccd
                 IMINE=0
                 st=end ;;
 
@@ -4047,12 +4057,12 @@ planet() {
                 pslow 'SCOTTY-  "KEEP YOUR FINGERS CROSSED, SIR!"'
                 skip 1
                 rnd
-                if fgt $F $G6610; then                                                      # 100144
+                if fgt $F $CRYPROB; then                                                      # 100144
                     rnd; fmul $F 0x40666666; fadd $F $F_ONE; fmul $F 0x469c4000; fadd $ENERGY $F; ENERGY=F
                     pout '  "ACTIVATING NOW! - - THE INSTRUMENTS'
                     pout "   ARE GOING CRAZY, BUT I THINK IT'S"
                     pout '   GOING TO WORK!!  CONGRATULATIONS, SIR!"'
-                    fadd $G6610 $G6610; G6610=F
+                    fadd $CRYPROB $CRYPROB; CRYPROB=F
                     st=end; continue
                 fi
                 pslow '  "ACTIVATING NOW! - - NO GOOD!  IT'"'"'S***'
@@ -4093,7 +4103,7 @@ planet() {
                     pout 'SHUTTLE CRAFT CANNOT PASS THROUGH SHIELDS.'; st=end; continue
                 fi
                 ((PLNKNO[IPLANET] == 1)) || { st=noinfo; continue; }
-                fmul $G6644 0x38fba882; TIME=F
+                fmul $HEIGHT 0x38fba882; TIME=F
                 nxt=shuttle2 st=asktime ;;
             shuttle2)                                                                      # 101146
                 if ((LANDED != 1)); then                                                    # 101610: down
@@ -4126,7 +4136,7 @@ planet() {
                 st=end ;;
             shuttle_up) ISCRAFT=1                                                           # 101542
                 ((IMINE)) && ICRYSTL=1
-                ((IMINE)) && G6610=0x3e4ccccd
+                ((IMINE)) && CRYPROB=0x3e4ccccd
                 IMINE=0
                 st=trip ;;
             shuttle_down) LANDED=1 ICRAFT=0; st=trip ;;                                       # 101712
@@ -4349,18 +4359,18 @@ common_load() {
     ISCRAFT=$(((CW[1084] ^ 0x8000) - 0x8000))
     ISATB=$(((CW[1085] ^ 0x8000) - 0x8000))
     ISCATE=$(((CW[1086] ^ 0x8000) - 0x8000))
-    G6610=$((CW[1087] << 16 | CW[1088]))
-    G6614=$(((CW[1089] ^ 0x8000) - 0x8000))
+    CRYPROB=$((CW[1087] << 16 | CW[1088]))
+    ICITE=$(((CW[1089] ^ 0x8000) - 0x8000))
     IDEBUG=$(((CW[1090] ^ 0x8000) - 0x8000))
     BATX=$(((CW[1091] ^ 0x8000) - 0x8000))
     BATY=$(((CW[1092] ^ 0x8000) - 0x8000))
     HIT=$((CW[1093] << 16 | CW[1094]))
-    G6630=$((CW[1095] << 16 | CW[1096]))
-    G6634=$(((CW[1097] ^ 0x8000) - 0x8000))
+    SHUTUP=$((CW[1095] << 16 | CW[1096]))
+    NOPLAQ=$(((CW[1097] ^ 0x8000) - 0x8000))
     CWX[1098]=CW[1098]
     ATTACKED=$(((CW[1099] ^ 0x8000) - 0x8000))
     CWX[1100]=CW[1100]
-    G6644=$((CW[1101] << 16 | CW[1102]))
+    HEIGHT=$((CW[1101] << 16 | CW[1102]))
     CWX[1103]=CW[1103]
     CWX[1104]=CW[1104]
     CWX[1105]=CW[1105]
@@ -4515,18 +4525,18 @@ common_save() {
     CW[1084]=$((ISCRAFT & 0xffff))
     CW[1085]=$((ISATB & 0xffff))
     CW[1086]=$((ISCATE & 0xffff))
-    CW[1087]=$((G6610 >> 16 & 0xffff)) CW[1088]=$((G6610 & 0xffff))
-    CW[1089]=$((G6614 & 0xffff))
+    CW[1087]=$((CRYPROB >> 16 & 0xffff)) CW[1088]=$((CRYPROB & 0xffff))
+    CW[1089]=$((ICITE & 0xffff))
     CW[1090]=$((IDEBUG & 0xffff))
     CW[1091]=$((BATX & 0xffff))
     CW[1092]=$((BATY & 0xffff))
     CW[1093]=$((HIT >> 16 & 0xffff)) CW[1094]=$((HIT & 0xffff))
-    CW[1095]=$((G6630 >> 16 & 0xffff)) CW[1096]=$((G6630 & 0xffff))
-    CW[1097]=$((G6634 & 0xffff))
+    CW[1095]=$((SHUTUP >> 16 & 0xffff)) CW[1096]=$((SHUTUP & 0xffff))
+    CW[1097]=$((NOPLAQ & 0xffff))
     CW[1098]=CWX[1098]
     CW[1099]=$((ATTACKED & 0xffff))
     CW[1100]=CWX[1100]
-    CW[1101]=$((G6644 >> 16 & 0xffff)) CW[1102]=$((G6644 & 0xffff))
+    CW[1101]=$((HEIGHT >> 16 & 0xffff)) CW[1102]=$((HEIGHT & 0xffff))
     CW[1103]=CWX[1103]
     CW[1104]=CWX[1104]
     CW[1105]=CWX[1105]

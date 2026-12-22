@@ -23,8 +23,8 @@ NW = (END - BASE) // 2
 assert NW == 1117
 
 PLN = ['PLNETX', 'PLNETY', 'PLNCLS', 'PLNCRY', 'PLNKNO']
-EXTRA = {0o6574: ('IRHERE', 'i'), 0o6610: ('G6610', 'r'), 0o6614: ('G6614', 'i'), 0o6630: ('G6630', 'r'),
-         0o6634: ('G6634', 'i'), 0o6624: ('HIT', 'r'), 0o6644: ('G6644', 'r')}
+EXTRA = {0o6574: ('IRHERE', 'i'), 0o6610: ('CRYPROB', 'r'), 0o6614: ('ICITE', 'i'), 0o6630: ('SHUTUP', 'r'),
+         0o6634: ('NOPLAQ', 'i'), 0o6624: ('HIT', 'r'), 0o6644: ('HEIGHT', 'r')}
 
 load, save = [], []
 covered = set()
