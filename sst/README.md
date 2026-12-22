@@ -55,14 +55,14 @@ galaxy, the same keys give the same hits, the same words typed to the last digit
 runs `SST.SAV` in an emulated PDP-11 under RT-11 and `sst.sh` side by side, and compares their outputs byte for
 byte.
 
-The game's FORTRAN does survive in a sibling: its RSX-11 build, from the 6600 update of 29 December 1976
-(`** U.T. "SUPER" STAR TREK **`), on the DECUS RSX SIG tape of spring 1978, with later versions of it on the
-tapes of 1979 and 1980 and in a VMS directory of 1996 -
+The game's FORTRAN does survive in a sibling: its RSX-11 build (`** U.T. "SUPER" STAR TREK **`, "LATEST 6600
+UPDATE: 29 DEC 76", "LATEST 11/45 UPDATE: 22 AUG 77") on the DECUS RSX SIG tape of spring 1978, with later
+versions of it on the tapes of 1979 and 1980 and in a VMS directory of 1979-96 -
 [ibiblio's PDP-11 archive](http://www.ibiblio.org/pub/academic/computer-science/history/pdp-11/) keeps them
-(`rsx/decus/rsx78a/311274`, `trek`). Its game is older than `SST.SAV`'s and was changed for RSX (a Tholian,
-the line printer), so it cannot stand in for that program's source; but it comes from the same PDP-11 port -
-its COMMON ends as `SST.SAV`'s does, not as the CDC one - and most of its routines are the same statements
-with the same words. It names what the CDC listing left without a name (the crystals' CRYPROB, the citation's
+(`rsx/decus/rsx78a/311274`, `trek`). It is the PDP-11 program some months after `SST.SAV` (31 March 1977),
+changed for RSX and grown (a Tholian, the line printer), so it cannot stand in for `SST.SAV`'s source; but its
+COMMON ends as `SST.SAV`'s does, not as the CDC one, and most of its routines are the same statements with the
+same words. It names what the CDC listing left without a name (the crystals' CRYPROB, the citation's
 ICITE and /PLAQ/, HELP's SHUTUP, the orbit's HEIGHT, MOVCOM's KRAWLX and KRAWLY), it shows which of the
 original's slips are the game's own (below), it helped aim the hand-set games at the statements nothing had
 run, and the citation program below comes from it.
