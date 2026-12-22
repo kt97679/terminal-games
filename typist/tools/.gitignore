@@ -1,0 +1,5 @@
+# fetch.sh's output: the original (not kept here)
+/orig/
+# what the runs leave
+__pycache__/
+/fail/

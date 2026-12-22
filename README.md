@@ -1,7 +1,8 @@
 # Terminal games
 
-Games from the terminals of PDP-11 computers and their Soviet clones, the PDP-1's Spacewar! and the PDP-8's LUNAR,
-playable again in a modern terminal: each is one bash script, as close to the original as could be made.
+Games from the terminals of PDP-11 computers and their Soviet clones, the PDP-1's Spacewar!, the PDP-8's LUNAR and a
+VAX's typing tutor, playable again in a modern terminal: each is one bash script, as close to the original as could be
+made.
 
 | Game | The original |
 |---|---|
@@ -23,6 +24,7 @@ playable again in a modern terminal: each is one bash script, as close to the or
 | [Super Star Trek](sst/) | U.T. Super Star Trek by David Matuszek and Paul Reynolds, University of Texas: the PDP-11 build of March 1977 (RT-11 FORTRAN IV), rebuilt from its code; `-a`: Tom Almy's C of a later version |
 | [Spacewar!](spacewar/) | Spacewar! 3.1 by Steve Russell and the MIT team, 24 Sep 1962: the PDP-1 and its Type 30 display, drawn in braille dots; a computer pilot added |
 | [LUNAR](lunar/) | the Lunar Landing Game by Jim Storer, Lexington High School, fall 1969: FOCAL on a PDP-8/I and a teletype, with FOCAL's arithmetic to the bit; a picture of the descent in braille dots added |
+| [TYPIST](typist/) | TYPIST, Harris / Farinon Division, 1982: VAX-11 BASIC under VMS, a VT100 - a touch typing tutor, the first of the line of GNU Typist, with its 23 lessons |
 | [Lines](lines/) | Color Lines, Gamos 1992 (DOS): its rules and random numbers, after a reconstruction of LINES.EXE |
 | [2048](2048/) | not a port: the puzzle of Gabriele Cirulli, 2014, written in bash with its rules |
 | [Snake](snake/) | not a port: a game in C and curses, 2013 |
@@ -73,12 +75,18 @@ Spacewar! is the PDP-1's: its paper tape (Steve Russell's, at bitsavers.org) is 
 LUNAR is the PDP-8's: [`lunar/tools/`](lunar/tools/) fetches FOCAL, 1969's paper tape and the program (as Jim
 Storer's 1969 listing has it), runs them in an emulated PDP-8 and compares `lunar.sh` with them game for game.
 
+TYPIST is the program of the DECUS VAX SIG tape of fall 1983 and its lessons file, from digiater.nl's OpenVMS
+archive: [`typist/tools/`](typist/tools/) fetches them, runs `typist.sh` in a terminal beside a second program
+written from the BASIC source and compares their screens; there is no VAX BASIC to run the original itself.
+
 ## License
 
 The games, the tools and the documents of this repository are under the [MIT License](LICENSE), except:
 
 - `ftp.nvg.ntnu.no/`: the original DECUS sources, kept as they were distributed;
-- `snake/sna.c`: the GNU General Public License, version 2, as its header says.
+- `snake/sna.c`: the GNU General Public License, version 2, as its header says;
+- the lessons at the end of `typist/typist.sh` (its here-document): the DECUS tape's file TYPIST, as it was
+  distributed.
 
 Spacewar! is in the public domain; its credit paragraph is in [`spacewar/README.md`](spacewar/README.md) and in
 `spacewar.sh`.
