@@ -59,7 +59,7 @@ The game's FORTRAN does survive in a sibling: its RSX-11 build (`** U.T. "SUPER"
 UPDATE: 29 DEC 76", "LATEST 11/45 UPDATE: 22 AUG 77") on the DECUS RSX SIG tape of spring 1978, with later
 versions of it on the tapes of 1979 and 1980 and in a VMS directory of 1979-96 -
 [ibiblio's PDP-11 archive](http://www.ibiblio.org/pub/academic/computer-science/history/pdp-11/) keeps them
-(`rsx/decus/rsx78a/311274`, `trek`). It is the PDP-11 program some months after `SST.SAV` (31 March 1977),
+(`rsx/decus/rsx78a/311274`, `trek`; see [Where the sources are](#where-the-sources-are)). It is the PDP-11 program some months after `SST.SAV` (31 March 1977),
 changed for RSX and grown (a Tholian, the line printer), so it cannot stand in for `SST.SAV`'s source; but its
 COMMON ends as `SST.SAV`'s does, not as the CDC one, and most of its routines are the same statements with the
 same words. It names what the CDC listing left without a name (the crystals' CRYPROB, the citation's
@@ -130,6 +130,29 @@ What the original does, `sst.sh` does too, its slips included:
   Commander is attacking (`ISX.NE.BATX .AND. ISY.NE.BATY`, in the RSX source too);
 - `DEBUG` (whole word) types a word of the COMMON, and costs the plaque.
 
+Later versions of the game fixed six more of them (see [Where the sources are](#where-the-sources-are)).
+`sst.sh` keeps them all, because `SST.SAV` has them:
+
+- HELP called in standard orbit, with a base in the quadrant: the ship re-materializes beside the base still
+  "in orbit" - `YOU MUST FIRST LEAVE STANDARD ORBIT.`, not docked - and DOCK refuses until it moves (fixed in
+  Dave Sweeney's RT-11 version, 1980);
+- HELP does not measure again how far the enemies are once the ship stands beside the base: they keep the
+  distances from where the quadrant first put it, until the ship moves, and both sides hit by those (fixed in
+  the VMS version, 4 December 1979);
+- stars, planets and bases destroyed by enemy torpedoes, or by the novas and supernovas these set off, are
+  counted against you as "destroyed by your action" (VMS, 13 June and 5 December 1979; Sweeney's too);
+- REPORT tells of a base under attack after the Commander attacking it has left, and of an attack the damaged
+  subspace radio never announced (VMS, 25 April 1979);
+- the emergency override that fails to leave a supernova's quadrant always says `INSUFFICIENT ENERGY TO LEAVE
+  QUADRANT.`, whatever kept the ship there (VMS, 23 April 1979);
+- the planet report ends `NO INFORMATION AVAILABLE."`, with a stray quote (VMS rewrote it).
+
+The later versions fix other bugs too, but those came with the RSX build and `SST.SAV` never had them: two
+messages cut to 3 and 4 characters (`TORPEDO NEUTRALIZED.`, `SHUTTLE CRAFT NOW SERVING BIG MAC'S.`), a
+misspelt variable in the shuttle's code, an ending called without its number, a Romulan that escapes with the
+Super-commander, the last Klingon the phasers never touch that the 1979 readme tells of (`SST.SAV` hits them
+all), and the Tholian's.
+
 What is not the original's: `FREEZE` and `FROZEN` know only `DK:` and `SY:`, the current directory. And the
 citation: a game won well enough at the Expert or Emeritus level offers a "Commodore Emeritus citation", and
 the original prints it by chaining to `DK:PLAQUE.SAV` with the score, the Klingons killed per stardate and the
@@ -150,6 +173,58 @@ Its FORTRAN is lost too; what was kept is Almy's conversion of it into C, made i
 saved, with additions of his and of later versions (the Tholian and its web, the deep space probe...).
 `almy.sh` is his program as he left it in 2015, in bash - [ALMY.md](ALMY.md) tells its story and how it was
 checked; its tools are in [`tools/almy/`](tools/almy/).
+
+## Where the sources are
+
+Every file below was there in December 2026. If a place is gone, a copy may still be found by its name (the
+names below are rare), by its size, or by its SHA-256.
+
+**The game of 1977**, `SST.SAV` (95232 bytes) and its manual `SST.DOC` (59046 bytes): dbit.com,
+[pub/pdp11/rt11/games](http://www.dbit.com/pub/pdp11/rt11/games/), beside the RT-11 Dungeon (`dungeo.sav`,
+`dtext.dat`, `dindx.dat`, `dsave.dat`). [`tools/fetch.sh`](tools/fetch.sh) gets them and checks their SHA-256
+(`sst.sav` c70e80a3..., `sst.doc` 61c23eff...).
+
+**The CDC source of 2 March 1977** is printed in *STAR TREK: An Implementation Guide* (above).
+
+**The RSX-11 sources and their later versions** are in ibiblio's PDP-11 archive,
+[`pub/academic/computer-science/history/pdp-11/`](http://www.ibiblio.org/pub/academic/computer-science/history/pdp-11/)
+(ibiblio was metalab.unc.edu and sunsite.unc.edu before; it serves these by plain http):
+
+| Directory | What it is | Rare names in it |
+|---|---|---|
+| `rsx/decus/rsx78a/311274/` | the DECUS RSX SIG tape of spring 1978: the RSX-11 build, FORTRAN IV-PLUS, "LATEST 11/45 UPDATE: 22 AUG 77" | `startrk.ftn`, `cramshp.ftn`, `crmsena.ftn`, `movetho.ftn`, `plaque.ftn`, `trekots.bld`, `ref.doc` |
+| `rsx/decus/rsx79a/307006/` | the 1979 tape: the same for RSX-11M's FOR compiler, with a pager for the rules | `rules.ftn`, `startrek.man`, `read.me` |
+| `rsx/decus/rsx80a/310121/` | a 1980 tape: Dave Sweeney's version for RT-11 (DCIEM, Downsview, Ontario) | `startr.for`, `crysta.for`, `deathr.for`, `sstlnk.com`, `sstfor.com` |
+| `rsx/decus/rsx80b/303041/` | the other 1980 tape: Cassius Smith's for RSX-11D (TRW), names cut to six letters | `trkntnoli.cmd`, `treklst.bld`, `trek.hed`, `lstonly.cmd` |
+| `trek/` | the VMS version: changed through 1979 (its routines' headers date each change), the directory of 1996 | `trtrek.for`, `trekcom.for`, `tremexit.for`, `trcramsp.for`, `trplaque.for`, `plaque.dat`, `trek.pack` |
+
+Copies of the same tree seen in December 2026:
+
+- `ftp://freevms.nvg.org/pub/mirrors/metalab.unc.edu/computer-science/history/pdp-11/` - a mirror of
+  ibiblio's tree (its `plaque` files have ibiblio's sizes);
+- `ftp://ftp.maltedmedia.com/coco/Z80cpu.ea/z80cpu.eu/mirrors/oldcomputers.dyndns.org/cdrom/rsx11/` - the
+  DECUS directories (`rsx78a/311274/`...), by its path from a CD-ROM of the RSX SIG tapes, with CR LF line
+  ends: each text file is larger by its number of lines (`plaque.ftn` 4290 bytes, not 4187).
+
+Some checks, for the copies with LF line ends (ibiblio's): `rsx78a/311274/plaque.ftn` 4187 bytes, SHA-256
+9c4c1cf5...; `rsx78a/311274/startrk.ftn` 9085 bytes, feec2cc6...; `trek/plaque.dat` 2924 bytes, 51af9345...;
+`trek/trtrek.for` 8777 bytes, a7d0b90f...; `rsx80a/310121/startr.for` 9155 bytes, aed996bd....
+[`tools/fetch.sh`](tools/fetch.sh) gets `plaque.ftn` and `plaque.dat` and checks them in full.
+
+Finding them with an FTP search engine (these were found with [mmnt.ru](https://www.mmnt.ru/), a search over
+the listings of public FTP servers):
+
+- search for an exact file name, not a word: `plaque` finds some 1800 files, nearly all pictures and music;
+  `plaque.ftn`, `startrk.ftn`, `cramshp.ftn` or `trplaque.for` should find little but this game. Its routines
+  have unusual names - `crmsena`, `cramloc`, `movetho`, `timewrp`, `autover`, `dreport`, `trcramsp`, `tremexit` - and
+  any of them, with `.ftn`, `.for` or `tr...for`, is a good search;
+- from a hit, "Find same size files" finds the same file under another name or path (4187 and 4290 bytes for
+  `plaque.ftn`), and "Search this site only" lists the rest of a server;
+- the directory names are the DECUS tape and the owner's number - `rsx78a/311274`, `rsx79a/307006`,
+  `rsx80a/310121`, `rsx80b/303041` - and the copies above keep them, so a web search for `311274 startrk`
+  or for the path may find one too;
+- a server that is gone may still be in the Internet Archive's [Wayback Machine](https://web.archive.org/):
+  try the ibiblio addresses above there.
 
 ## The files
 
